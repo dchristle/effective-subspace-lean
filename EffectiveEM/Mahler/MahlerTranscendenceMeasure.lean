@@ -1,6 +1,7 @@
-import Mathlib.Analysis.Polynomial.MahlerMeasure
+import EffectiveEM.Mahler.IntegerFactorHeight
 import Mathlib.RingTheory.Polynomial.Resultant.Basic
-import EffectiveEM.Mahler.MahlerAuxiliary
+import EffectiveEM.Mahler.BoundedAuxiliary
+import EffectiveEM.Mahler.MahlerBounds
 import EffectiveEM.Mahler.MahlerAuxiliarySpecialization
 import EffectiveEM.Mahler.MahlerDyadicProduct
 import EffectiveEM.Mahler.MahlerFactorAggregation
@@ -174,54 +175,6 @@ theorem one_le_sylvester_bound (P Q : ℤ[X]) {m n : ℕ}
   convert hcast.trans h₁ using 1
   ring
 
-/-- A uniform factor height bound from multiplicativity of Mahler measure. -/
-theorem integer_factor_height_le (d : ℕ) {P F G : ℤ[X]} (h : P = F * G)
-    (hne : P ≠ 0) (hd : P.natDegree ≤ d) {H : ℝ} (hH : 1 ≤ H)
-    (hP : ∀ i, |(P.coeff i : ℝ)| ≤ H) (i : ℕ) :
-    |(F.coeff i : ℝ)| ≤ (2 : ℝ) ^ d * (d + 1) * H := by
-  let f := F.map (Int.castRingHom ℂ)
-  let g := G.map (Int.castRingHom ℂ)
-  let p := P.map (Int.castRingHom ℂ)
-  have hp : p = f * g := by simp [p, f, g, h]
-  have hFG : F * G ≠ 0 := h ▸ hne
-  have hF : F ≠ 0 := fun h0 => hFG (by simp [h0])
-  have hG : G ≠ 0 := fun h0 => hFG (by simp [h0])
-  have hlead : 1 ≤ ‖g.leadingCoeff‖ := by
-    rw [show g = G.map (Int.castRingHom ℂ) from rfl,
-      leadingCoeff_map_of_injective (Int.cast_injective), Int.coe_castRingHom, Complex.norm_intCast]
-    exact_mod_cast Int.one_le_abs (leadingCoeff_ne_zero.mpr hG)
-  have hg : 1 ≤ g.mahlerMeasure := one_le_mahlerMeasure_of_one_le_norm_leadingCoeff hlead
-  have hchoose : (f.natDegree.choose i : ℝ) ≤ (2 : ℝ) ^ d := by
-    calc
-      _ ≤ (d.choose i : ℝ) := by
-        exact_mod_cast Nat.choose_le_choose i (natDegree_map_le.trans
-          (natDegree_le_of_dvd ⟨G, h⟩ hne |>.trans hd))
-      _ ≤ _ := by exact_mod_cast Nat.choose_le_two_pow d i
-  have hnorm : ∀ j ∈ p.support, ‖p.coeff j‖ ≤ H := by
-    intro j _
-    simpa [p, Complex.norm_intCast] using hP j
-  have hmeasure : p.mahlerMeasure ≤ (d + 1) * H := by
-    refine (mahlerMeasure_le_sum_norm_coeff p).trans ?_
-    rw [Polynomial.sum]
-    calc
-      _ ≤ ∑ _j ∈ p.support, H := Finset.sum_le_sum hnorm
-      _ ≤ _ := by
-        simp only [Finset.sum_const, nsmul_eq_mul]
-        gcongr
-        have hs : p.support ⊆ Finset.range (d + 1) := by
-          intro j hj
-          exact Finset.mem_range.mpr (Nat.lt_succ_of_le
-            ((le_natDegree_of_mem_supp j hj).trans (natDegree_map_le.trans hd)))
-        exact_mod_cast (Finset.card_le_card hs).trans_eq (Finset.card_range _)
-  calc
-    _ = ‖f.coeff i‖ := by simp [f, Complex.norm_intCast]
-    _ ≤ (f.natDegree.choose i : ℝ) * p.mahlerMeasure := by
-      rw [hp]
-      exact norm_coeff_le_choose_mul_mahlerMeasure_of_one_le_mahlerMeasure i f g hg
-    _ ≤ (2 : ℝ) ^ d * ((d + 1) * H) :=
-      mul_le_mul hchoose hmeasure p.mahlerMeasure_nonneg (by positivity)
-    _ = _ := by ring
-
 private theorem resultant_ne_zero_of_rat_coprime {P Q : ℤ[X]}
     (h : IsCoprime (P.map (Int.castRingHom ℚ)) (Q.map (Int.castRingHom ℚ))) :
     P.resultant Q P.natDegree Q.natDegree ≠ 0 := by
@@ -238,6 +191,39 @@ private theorem coprime_one_of_pair {P Q₁ Q₂ : ℤ[X]} (hP : Irreducible P)
   have hIr := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast (hP.isPrimitive hPdeg.ne')).mp hP
   rw [hIr.coprime_iff_not_dvd, hIr.coprime_iff_not_dvd]
   exact not_and_or.mp fun h => hIr.not_isUnit (hQ.isUnit_of_dvd' h.1 h.2)
+
+/-- Common threshold and height bound for the dyadic auxiliary pair. -/
+def mahlerPairBound (d : ℕ) : ℕ :=
+  let L := 2 * d + 1
+  let H := mahlerAuxHeight d
+  let J := companionHeight L H
+  4 + J + companionResultantHeight L J + (3 * L + 1) * J +
+    contactBound L H ((d + 1) * (L + L) + 1)
+
+theorem four_le_mahlerPairBound (d : ℕ) : 4 ≤ mahlerPairBound d := by
+  dsimp only [mahlerPairBound]
+  omega
+
+/-- Scale controlling the normalized Sylvester determinant. -/
+def mahlerScale (d : ℕ) : ℕ :=
+  mahlerPairBound d + 2 * (3 * d + 1)! * Nat.pow (mahlerPairBound d) d
+
+theorem one_le_mahlerScale (d : ℕ) : 1 ≤ mahlerScale d :=
+  (show 1 ≤ 4 by decide).trans ((four_le_mahlerPairBound d).trans (Nat.le_add_right ..))
+
+/-- Multiplicative constant for the Mahler product, including the factor-height loss. -/
+def mahlerC (d : ℕ) : ℕ := Nat.pow (mahlerScale d) 2 * (Nat.pow 2 d * (d + 1))
+
+theorem one_le_mahlerC (d : ℕ) : 1 ≤ mahlerC d := by
+  have hs : 0 < mahlerScale d := one_le_mahlerScale d
+  exact Nat.one_le_iff_ne_zero.mpr (by simp only [mahlerC, Nat.pow_eq]; positivity)
+
+/-- Quadratic exponent for the Mahler product at positive degree. -/
+def mahlerExp (d : ℕ) : ℕ := 18 * Nat.pow d 2 + 8 * d
+
+theorem one_le_mahlerExp {d : ℕ} (hd : 1 ≤ d) : 1 ≤ mahlerExp d := by
+  unfold mahlerExp
+  omega
 
 /-- Dyadic auxiliary pairs with bounded coefficients, separated evaluations,
 and coprimality over the rational field. -/
@@ -258,68 +244,61 @@ structure MahlerApproximants (d : ℕ) where
           (heightConstant * (dyadicQ B k : ℝ) ^ ((i.val + 1) * heightExponent)) /
           (dyadicQ B k : ℝ) ^ ((i.val + 1) * heightExponent * d + 1)
 
-private theorem mahler_irreducible_lower_bound {d : ℕ} (A : MahlerApproximants d) :
-    ∃ C : ℝ, 1 ≤ C ∧ ∃ a : ℕ, 1 ≤ a ∧
-      ∀ (B : ℕ), 2 ≤ B → ∀ H : ℝ, 1 ≤ H → ∀ P : ℤ[X], Irreducible P →
+/-- Uniform dyadic auxiliary pairs with enhanced contact in the second variable. -/
+private structure BoundedMahlerApproximants (d : ℕ) where
+  degree : ℕ
+  heightExponent : ℕ
+  degree_pos : 0 < degree
+  degree_le : degree ≤ 2 * d + 1
+  degree_le_height : degree ≤ heightExponent
+  height_le : heightExponent ≤ 4 * d + 2
+  pair : ∀ B : ℕ, 2 ≤ B → ∀ k : ℕ, mahlerPairBound d < dyadicQ B k →
+    ∃ Q : Fin 2 → ℤ[X],
+      IsCoprime ((Q 0).map (Int.castRingHom ℚ)) ((Q 1).map (Int.castRingHom ℚ)) ∧
+      ∀ i : Fin 2, (Q i).natDegree = degree ∧
+        (∀ j, |((Q i).coeff j : ℝ)| ≤ (mahlerPairBound d : ℝ) *
+          (dyadicQ B k : ℝ) ^ ((i.val + 1) * heightExponent)) ∧
+        |(Q i).eval₂ (Int.castRingHom ℝ) (xi B)| ≤
+          ((mahlerPairBound d : ℝ) * (dyadicQ B k : ℝ) ^ ((i.val + 1) * heightExponent)) /
+          (dyadicQ B k : ℝ) ^ ((i.val + 1) * heightExponent * d + degree)
+
+set_option maxHeartbeats 900000 in
+private theorem mahler_irreducible_lower_bound {d : ℕ} (A : BoundedMahlerApproximants d) :
+    ∀ (B : ℕ), 2 ≤ B → ∀ H : ℝ, 1 ≤ H → ∀ P : ℤ[X], Irreducible P →
       0 < P.natDegree → P.natDegree ≤ d → (∀ j, |(P.coeff j : ℝ)| ≤ H) →
-      (C * (B : ℝ) * H) ^ (-(a : ℤ)) ≤ |P.eval₂ (Int.castRingHom ℝ) (xi B)| := by
+      ((mahlerScale d : ℝ) ^ 2 * (B : ℝ) * H) ^ (-(((18 * d + 8) * P.natDegree : ℕ) : ℤ)) ≤
+        |P.eval₂ (Int.castRingHom ℝ) (xi B)| := by
   let m := A.degree
   let s := A.heightExponent
-  let F : ℝ := ((d + m)! : ℕ)
-  let C : ℝ := 2 * F * A.heightConstant ^ d * A.heightConstant
-  let K := max (2 ^ A.start) (m + 1)
-  let a := 1 + m + d * (1 + 2 * K * (2 * s))
-  have hF : 1 ≤ F := by
-    change (1 : ℝ) ≤ ((d + m)! : ℕ)
-    exact_mod_cast Nat.factorial_pos (d + m)
-  have hCbig : 2 * F * A.heightConstant ^ d ≤ C :=
-    le_mul_of_one_le_right (mul_nonneg (by positivity)
-      (pow_nonneg (zero_le_one.trans A.heightConstant_ge) _)) A.heightConstant_ge
-  have hC : 1 ≤ C := by
-    have hpow : 1 ≤ A.heightConstant ^ d := one_le_pow₀ A.heightConstant_ge
-    nlinarith [mul_le_mul hF hpow zero_le_one (by positivity : 0 ≤ F)]
-  have hA_C : A.heightConstant ≤ C := by
-    apply le_mul_of_one_le_left (zero_le_one.trans A.heightConstant_ge)
-    have hpow : 1 ≤ A.heightConstant ^ d := one_le_pow₀ A.heightConstant_ge
-    nlinarith [mul_le_mul hF hpow zero_le_one (by positivity : 0 ≤ F)]
-  have hF_C : F ≤ C := by
-    calc
-      F ≤ (2 * F) * A.heightConstant ^ d := by
-        exact (by linarith : F ≤ 2 * F).trans
-          (le_mul_of_one_le_right (by positivity) (one_le_pow₀ A.heightConstant_ge))
-      _ ≤ C := hCbig
-  refine ⟨C, hC, a + 1, by omega, ?_⟩
+  let F : ℝ := ((3 * d + 1)! : ℕ)
+  let E : ℝ := mahlerPairBound d
+  let C : ℝ := mahlerScale d
+  have hm : 0 < m := A.degree_pos
+  have hmd : m ≤ 2 * d + 1 := A.degree_le
+  have hsd : s ≤ 4 * d + 2 := A.height_le
+  have hE : 1 ≤ E := by dsimp [E]; exact_mod_cast (show 1 ≤ 4 by decide).trans (four_le_mahlerPairBound d)
+  have hEC : E ≤ C := Nat.cast_le.mpr (Nat.le_add_right ..)
+  have hC := hE.trans hEC
+  have hCbig : 2 * F * E ^ d ≤ C := by
+    dsimp only [F, E, C, mahlerScale, Nat.pow_eq]
+    rw [Nat.cast_add, Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
+    exact le_add_of_nonneg_left (by positivity)
   intro B hB H hH P hP hp hd hPH
   let Z := C * (B : ℝ) * H
-  have hBr : (2 : ℝ) ≤ B := by exact_mod_cast hB
-  have hZB : (B : ℝ) ≤ Z := by
-    exact (le_mul_of_one_le_left (by linarith) hC).trans (le_mul_of_one_le_right (by positivity) hH)
-  have hZ2 : 2 ≤ Z := hBr.trans hZB
-  have hZ1 : 1 ≤ Z := by linarith
-  have hZC : C ≤ Z := by
-    exact (le_mul_of_one_le_right (by positivity) (by linarith)).trans
-      (le_mul_of_one_le_right (by positivity) hH)
-  have hZH : H ≤ Z := by
-    apply le_mul_of_one_le_left (zero_le_one.trans hH)
-    exact (by linarith : (1 : ℝ) ≤ B).trans (le_mul_of_one_le_left (by linarith) hC)
-  have hK : 1 ≤ K := (by omega : 1 ≤ m + 1).trans (le_max_right _ _)
-  obtain ⟨k, _, hq, hqu⟩ := exists_dyadicQ_between hB
-    (hZB.trans (le_self_pow₀ hZ1 (by omega : K ≠ 0)))
+  have hBr : (1 : ℝ) ≤ B := by exact_mod_cast (show 1 ≤ B by omega)
+  have hZB : (B : ℝ) ≤ Z :=
+    (le_mul_of_one_le_left (by positivity) hC).trans (le_mul_of_one_le_right (by positivity) hH)
+  have hZ1 := hBr.trans hZB
+  have hZC : C ≤ Z :=
+    (le_mul_of_one_le_right (by positivity) hBr).trans (le_mul_of_one_le_right (by positivity) hH)
+  have hZH : H ≤ Z :=
+    le_mul_of_one_le_left (by positivity) (one_le_mul_of_one_le_of_one_le hC hBr)
+  obtain ⟨k, _, hq, hqu⟩ := exists_dyadicQ_between hB hZB
   let q : ℝ := dyadicQ B k
-  have hq' : Z ^ K < q := hq
-  have hq1 : 1 ≤ q := (one_le_pow₀ hZ1).trans hq'.le
+  have hq1 : 1 ≤ q := hZ1.trans hq.le
   have hq0 : 0 < q := zero_lt_one.trans_le hq1
-  have hqu' : q ≤ Z ^ (2 * K) := by rwa [Nat.mul_comm, pow_mul]
-  have hk : A.start ≤ k := by
-    by_contra! hk
-    have hsmall : q < (dyadicQ B A.start : ℝ) := by
-      change (dyadicQ B k : ℝ) < (dyadicQ B A.start : ℝ)
-      exact_mod_cast dyadicQ_strictMono hB hk
-    have hlarge : (dyadicQ B A.start : ℝ) ≤ Z ^ K := by
-      rw [dyadicQ, Nat.cast_pow]
-      exact (pow_le_pow_left₀ (by linarith) hZB _).trans
-        (pow_le_pow_right₀ hZ1 (le_max_left _ _))
-    exact (not_lt_of_ge hlarge) (hq'.trans hsmall)
+  have hk : mahlerPairBound d < dyadicQ B k := by
+    exact Nat.cast_lt (α := ℝ) |>.mp ((hEC.trans hZC).trans_lt hq)
   obtain ⟨Q, hQQ, hQ⟩ := A.pair B hB k hk
   obtain ⟨i, hres⟩ : ∃ i : Fin 2, P.resultant (Q i) P.natDegree (Q i).natDegree ≠ 0 := by
     rcases coprime_one_of_pair hP hp hQQ with h | h
@@ -327,9 +306,9 @@ private theorem mahler_irreducible_lower_bound {d : ℕ} (A : MahlerApproximants
     · exact ⟨1, resultant_ne_zero_of_rat_coprime h⟩
   obtain ⟨hdeg, hcoef, heval⟩ := hQ i
   let e := (i.val + 1) * s
-  let V := A.heightConstant * q ^ e
+  let V := E * q ^ e
   have hV : 1 ≤ V := by
-    exact (one_le_pow₀ hq1).trans (le_mul_of_one_le_left (by positivity) A.heightConstant_ge)
+    exact (one_le_pow₀ hq1).trans (le_mul_of_one_le_left (by positivity) hE)
   have hx : |xi B| ≤ 1 := by
     rw [abs_of_pos (xi_pos_le_one hB).1]
     exact (xi_pos_le_one hB).2
@@ -338,60 +317,71 @@ private theorem mahler_irreducible_lower_bound {d : ℕ} (A : MahlerApproximants
   rw [hdeg, Fintype.card_perm, Fintype.card_fin] at hineq
   let S := |P.eval₂ (Int.castRingHom ℝ) (xi B)|
   let R := |(Q i).eval₂ (Int.castRingHom ℝ) (xi B)|
-  have hfactor : (1 : ℝ) ≤ F * (H ^ m * V ^ d) * (S / H + R / V) := by
+  let p := P.natDegree
+  have hfactor : (1 : ℝ) ≤ F * (H ^ m * V ^ p) * (S / H + R / V) := by
     apply hineq.trans
-    dsimp [S, R, F, m]
-    gcongr
-  have ht2 : V ^ d * (R / V) ≤ A.heightConstant ^ d / q := by
-    have hdiv : R / V ≤ (q ^ (e * d + 1))⁻¹ := by
+    have hfac : (P.natDegree + A.degree)! ≤ (3 * d + 1)! := Nat.factorial_le (by dsimp [m] at hmd; omega)
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hfac)
+      (by positivity)) (by positivity)
+  have ht2 : V ^ p * (R / V) ≤ E ^ d / q ^ m := by
+    have hdiv : R / V ≤ (q ^ (e * d + m))⁻¹ := by
       apply (div_le_iff₀ (zero_lt_one.trans_le hV)).2
-      exact (show R ≤ V / q ^ (e * d + 1) from heval).trans_eq (by ring)
+      exact (show R ≤ V / q ^ (e * d + m) from heval).trans_eq (by ring)
     calc
-      _ ≤ V ^ d * (q ^ (e * d + 1))⁻¹ := mul_le_mul_of_nonneg_left hdiv (by positivity)
+      _ ≤ V ^ d * (q ^ (e * d + m))⁻¹ :=
+        mul_le_mul (pow_le_pow_right₀ hV hd) hdiv (by dsimp [R]; positivity) (by positivity)
       _ = _ := by
-        rw [show V ^ d = A.heightConstant ^ d * q ^ (e * d) by simp [V, mul_pow, pow_mul], pow_succ]
+        rw [show V ^ d = E ^ d * q ^ (e * d) by simp [V, mul_pow, pow_mul], pow_add]
         field_simp
-  have hthreshold : 2 * F * A.heightConstant ^ d * H ^ m ≤ Z ^ K := by
+  have hthreshold : 2 * F * E ^ d * H ^ m ≤ q ^ m := by
     calc
-      _ ≤ C * H ^ m := mul_le_mul_of_nonneg_right hCbig (by positivity)
-      _ ≤ Z * Z ^ m := mul_le_mul hZC (pow_le_pow_left₀ (by positivity) hZH _) (by positivity) (by positivity)
-      _ ≤ Z ^ K := by
-        rw [← pow_succ']
-        exact pow_le_pow_right₀ hZ1 (le_max_right _ _)
-  have hsmall : F * (H ^ m * V ^ d) * (R / V) ≤ 1 / 2 := by
+      _ ≤ C ^ m * H ^ m := by
+        exact mul_le_mul_of_nonneg_right (hCbig.trans (le_self_pow₀ hC hm.ne')) (by positivity)
+      _ = (C * H) ^ m := (mul_pow ..).symm
+      _ ≤ q ^ m := by
+        apply pow_le_pow_left₀ (by positivity)
+        exact (mul_le_mul_of_nonneg_right (le_mul_of_one_le_right (by positivity) hBr)
+          (by positivity)).trans hq.le
+  have hsmall : F * (H ^ m * V ^ p) * (R / V) ≤ 1 / 2 := by
     calc
-      _ = F * H ^ m * (V ^ d * (R / V)) := by ring
-      _ ≤ F * H ^ m * (A.heightConstant ^ d / q) := mul_le_mul_of_nonneg_left ht2 (by positivity)
+      _ = F * H ^ m * (V ^ p * (R / V)) := by ring
+      _ ≤ F * H ^ m * (E ^ d / q ^ m) := mul_le_mul_of_nonneg_left ht2 (by positivity)
       _ ≤ _ := by
-        rw [← mul_div_assoc, div_le_iff₀ hq0]
-        linarith [hthreshold.trans hq'.le]
-  have hlarge : (1 : ℝ) / 2 ≤ F * (H ^ m * V ^ d) * S := by
-    have hDiv : S / H ≤ S := div_le_self (abs_nonneg _) hH
-    have hle := mul_le_mul_of_nonneg_left hDiv
-      (show 0 ≤ F * (H ^ m * V ^ d) by positivity)
+        rw [← mul_div_assoc, div_le_iff₀ (pow_pos hq0 _)]
+        linarith
+  have hlarge : 1 ≤ 2 * F * (H ^ (m - 1) * V ^ p) * S := by
+    have hHpow : H ^ m = H ^ (m - 1) * H := by rw [← pow_succ, Nat.sub_add_cancel hm]
     rw [mul_add] at hfactor
+    have hlow : 1 / 2 ≤ F * (H ^ m * V ^ p) * (S / H) := by linarith
+    rw [hHpow, show F * (H ^ (m - 1) * H * V ^ p) * (S / H) =
+      F * (H ^ (m - 1) * V ^ p) * S by field_simp] at hlow
     linarith
-  have hVZ : V ≤ Z ^ (1 + 2 * K * (2 * s)) := by
+  let a := (18 * d + 8) * p
+  have hVZ : V ^ p ≤ E ^ d * Z ^ (2 * e * p) := by
+    dsimp only [V]
+    rw [mul_pow, ← pow_mul, pow_mul Z (2 * e), pow_mul Z 2 e]
+    exact mul_le_mul (pow_le_pow_right₀ hE hd)
+      (by rw [pow_mul]; exact pow_le_pow_left₀ (by positivity) (pow_le_pow_left₀ hq0.le hqu _) _) (by positivity) (by positivity)
+  have hcost : m - 1 + 2 * e * p ≤ a := by
     have he : e ≤ 2 * s := Nat.mul_le_mul_right s (by have := i.isLt; omega)
+    have hp' : 1 ≤ p := hp
+    have h₁ : m - 1 ≤ 2 * d * p := (by omega : m - 1 ≤ 2 * d).trans (Nat.le_mul_of_pos_right _ hp')
+    have h₂ := Nat.mul_le_mul_right p (show 2 * e ≤ 16 * d + 8 by omega)
+    dsimp only [a]
+    nlinarith
+  have ha : 0 < a := Nat.mul_pos (by omega) hp
+  have hprod : 2 * F * (H ^ (m - 1) * V ^ p) ≤ (C * Z) ^ a := by
     calc
-      _ ≤ Z * (Z ^ (2 * K)) ^ e := mul_le_mul (hA_C.trans hZC)
-        (pow_le_pow_left₀ hq0.le hqu' _) (by positivity) (by positivity)
-      _ ≤ Z * Z ^ (2 * K * (2 * s)) := by
-        rw [← pow_mul]
-        exact mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hZ1 (Nat.mul_le_mul_left _ he)) (by positivity)
-      _ = _ := by rw [pow_add, pow_one]
-  have hprod : F * (H ^ m * V ^ d) ≤ Z ^ a := by
-    calc
-      _ ≤ Z * (Z ^ m * (Z ^ (1 + 2 * K * (2 * s))) ^ d) := by gcongr; exact hF_C.trans hZC
-      _ = _ := by simp [a, pow_add, pow_mul, Nat.mul_comm d, mul_assoc]
-  have hlower : 1 / Z ≤ Z ^ a * S :=
-    (one_div_le_one_div_of_le (by norm_num) hZ2).trans
-      (hlarge.trans (mul_le_mul_of_nonneg_right hprod (abs_nonneg _)))
-  rw [zpow_neg, zpow_natCast]
-  change (Z ^ (a + 1))⁻¹ ≤ S
-  rw [← one_div, div_le_iff₀ (pow_pos (zero_lt_one.trans_le hZ1) _), pow_succ]
-  convert (div_le_iff₀ (zero_lt_one.trans_le hZ1)).mp hlower using 1
-  ring
+      _ ≤ 2 * F * (Z ^ (m - 1) * (E ^ d * Z ^ (2 * e * p))) := by gcongr
+      _ = (2 * F * E ^ d) * Z ^ (m - 1 + 2 * e * p) := by rw [pow_add]; ring
+      _ ≤ C ^ a * Z ^ a := mul_le_mul (hCbig.trans (le_self_pow₀ hC ha.ne'))
+        (pow_le_pow_right₀ hZ1 hcost) (by positivity) (by positivity)
+      _ = _ := (mul_pow ..).symm
+  rw [zpow_neg, zpow_natCast, ← one_div]
+  change 1 / (C ^ 2 * (B : ℝ) * H) ^ a ≤ S
+  rw [show C ^ 2 * (B : ℝ) * H = C * Z by dsimp only [Z]; ring,
+    div_le_iff₀ (by positivity), mul_comm S]
+  exact hlarge.trans (mul_le_mul_of_nonneg_right hprod (abs_nonneg _))
 
 private theorem rat_coprime_of_resultant_ne_zero {P Q : ℤ[X]}
     (hP : P ≠ 0) (h : P.resultant Q P.natDegree Q.natDegree ≠ 0) :
@@ -418,57 +408,96 @@ private theorem abs_specialized_eval_le {Q u q C F : ℝ} {l m n : ℕ}
     _ = _ := by rw [div_pow, one_pow, pow_add]; ring
 
 set_option maxHeartbeats 1000000 in
-private theorem exists_mahler_approximants {d : ℕ} (hd : 1 ≤ d) : Nonempty (MahlerApproximants d) := by
+private theorem exists_mahler_approximants {d : ℕ} (hd : 1 ≤ d) : Nonempty (BoundedMahlerApproximants d) := by
   classical
   have hf : PowerSeries.constantCoeff mahlerSeries ≠ 0 := by
     simp [← PowerSeries.coeff_zero_eq_constantCoeff]
-  obtain ⟨A, hA, hm, hA0, hord⟩ := exists_irreducible_mahler_auxiliary mahlerSeries hf hd
+  have hb : ∀ i, |PowerSeries.coeff i mahlerSeries| ≤ 1 := by
+    intro i
+    simp [mahlerSign_eq_of_digits, abs_pow]
+  obtain ⟨A, hA, hm, hA0, hmd, hld, hheight, hord⟩ :=
+    exists_bounded_mahler_auxiliary mahlerSeries hf hb hd
+  let L := 2 * d + 1
+  let H := mahlerAuxHeight d
+  let J := companionHeight L H
+  let C : ℝ := mahlerPairBound d
+  have hC : 4 + J + companionResultantHeight L J + (3 * L + 1) * J +
+      contactBound L H ((d + 1) * (L + L) + 1) = mahlerPairBound d := rfl
+  have hJ : 1 ≤ J :=
+    (one_le_mahlerAuxHeight d).trans (Nat.le_add_left ..)
+  have hbounds := companion_bounds hld hmd hheight
+  have hresbound := companion_resultant_bound hmd hJ hbounds
   let A₂ := mahlerCompanion A
   let m := A.natDegree
   let l := (Bivariate.swap A).natDegree
   let s := l + m
-  let ν := d * s + 1
+  let ν := (d + 1) * s + 1
   have hν (n : ℕ) (hn : n < ν) : PowerSeries.coeff n
       (A.eval₂ Polynomial.coeToPowerSeries.ringHom mahlerSeries) = 0 :=
     PowerSeries.coeff_of_lt_order _ ((ENat.natCast_lt_natCast.mpr hn).trans_le hord)
-  obtain ⟨E, hE, hcontact⟩ := mahlerF_polynomial_order_bound A ν hν
+  have hcontact (z : ℝ) (hz : |z| ≤ 1 / 4) :
+      |A.eval₂ (eval₂RingHom (Int.castRingHom ℝ) z) (mahlerF z)| ≤ C * |z| ^ ν := by
+    apply (mahlerF_contact_bound hmd hheight hν hz).trans
+    apply mul_le_mul_of_nonneg_right _ (by positivity)
+    apply Nat.cast_le.mpr
+    apply le_trans _ (Nat.le_add_left .. |>.trans_eq hC)
+    dsimp only [contactBound, ν, s, l, m, H, L, Nat.pow_eq]
+    gcongr
   have hl : ∀ j, (A.coeff j).natDegree ≤ l := mahlerAuxiliary_coeff_natDegree_le A
   have hl₂ : ∀ j, (A₂.coeff j).natDegree ≤ 2 * l + m := mahlerCompanion_coeff_natDegree_le A
   have hm₂ : A₂.natDegree = m := mahlerCompanion_natDegree hA.ne_zero
   have hA₂ : A₂ ≠ 0 := by intro h; rw [h, natDegree_zero] at hm₂; exact hm.ne' hm₂.symm
   let R := A.resultant A₂ m m
   have hR : R ≠ 0 := mahlerCompanion_resultant_ne_zero hA hm hA0
-  have hF : (A.leadingCoeff * A₂.leadingCoeff) * R ≠ 0 :=
-    mul_ne_zero (mul_ne_zero (leadingCoeff_ne_zero.mpr hA.ne_zero) (leadingCoeff_ne_zero.mpr hA₂)) hR
-  obtain ⟨k₀, hk₀⟩ := exists_dyadicQ_eval₂_ne_zero hF
-  obtain ⟨C₁, hC₁, hheight₁⟩ := mahlerSpecialize_height A l hl
-  obtain ⟨C₂, hC₂, hheight₂⟩ := mahlerSpecialize_height A₂ (2 * l + m) hl₂
-  let C := max E (max C₁ C₂)
-  have hEC : E ≤ C := le_max_left _ _
-  have hC₁C : C₁ ≤ C := (le_max_left _ _).trans (le_max_right _ _)
-  have hC₂C : C₂ ≤ C := (le_max_right _ _).trans (le_max_right _ _)
-  refine ⟨⟨m, s, k₀, C, hm, hE.trans hEC, ?_⟩⟩
+  let C₁ : ℝ := ((l + 1) * J : ℕ)
+  let C₂ : ℝ := ((2 * l + m + 1) * J : ℕ)
+  have hC₁C : C₁ ≤ C := by
+    have h₁ : l ≤ L := hld
+    apply Nat.cast_le.mpr
+    exact (Nat.mul_le_mul_right J (by omega : l + 1 ≤ 3 * L + 1)).trans (by omega)
+  have hC₂C : C₂ ≤ C := by
+    have h₁ : l ≤ L := hld
+    have h₂ : m ≤ L := hmd
+    apply Nat.cast_le.mpr
+    exact (Nat.mul_le_mul_right J (by omega : 2 * l + m + 1 ≤ 3 * L + 1)).trans (by omega)
+  have hheight₁ := mahlerSpecialize_height_explicit A l hl (H := J)
+    (fun j => (hbounds j).1.2)
+  have hheight₂ := mahlerSpecialize_height_explicit A₂ (2 * l + m) hl₂ (H := J)
+    (fun j => (hbounds j).2.2)
+  refine ⟨⟨m, s, hm, hmd, Nat.le_add_left .., by dsimp [s, l, m]; omega, ?_⟩⟩
   intro B hB k hk
   let q := dyadicQ B k
   let u := dyadicNumerator B k
   let τ : ℝ := 1 / (q : ℝ)
   have hq : 0 < q := dyadicQ_pos (by omega) k
   have hq' : (0 : ℝ) < q := by exact_mod_cast hq
-  have hq₂ : (2 : ℝ) ≤ q := by
-    change (2 : ℝ) ≤ (dyadicQ B k : ℝ)
-    exact_mod_cast hB.trans (dyadicQ_base_le B k)
+  have hq₂ : (4 : ℝ) ≤ q := by
+    exact_mod_cast (four_le_mahlerPairBound d).trans hk.le
   have hq₁ : (1 : ℝ) ≤ q := by linarith
   have hτ : 0 < τ := one_div_pos.mpr hq'
-  have hhalf : τ ≤ 1 / 2 := one_div_le_one_div_of_le (by norm_num) hq₂
-  have hτ2 : τ ^ 2 ≤ 1 / 2 := by nlinarith [mul_nonneg hτ.le (show 0 ≤ 1 - τ by linarith)]
+  have hhalf : τ ≤ 1 / 4 := one_div_le_one_div_of_le (by norm_num) hq₂
+  have hτ2 : τ ^ 2 ≤ 1 / 4 := by nlinarith [mul_nonneg hτ.le (show 0 ≤ 1 - τ by linarith)]
   have hτnorm : ‖τ‖ < 1 := by rw [Real.norm_eq_abs, abs_of_pos hτ]; linarith
   obtain ⟨hu, huq⟩ := dyadicNumerator_pos_le hB k
   have hu' : (0 : ℝ) < u := by exact_mod_cast hu
   have huq' : (u : ℝ) ≤ q := by exact_mod_cast huq
-  have hnonzero := hk₀ B hB k hk
-  change ((A.leadingCoeff * A₂.leadingCoeff) * R).eval₂ (Int.castRingHom ℝ) τ ≠ 0 at hnonzero
-  simp only [eval₂_mul, mul_ne_zero_iff] at hnonzero
-  obtain ⟨⟨hL₁, hL₂⟩, hRτ⟩ := hnonzero
+  have hlt (p : ℤ[X]) (hne : p ≠ 0) {M : ℕ} (hM : M ≤ mahlerPairBound d)
+      (hp : ∀ i, |(p.coeff i : ℝ)| ≤ M) :
+      p.eval₂ (Int.castRingHom ℝ) τ ≠ 0 := by
+    apply reciprocal_eval_ne_zero hne
+    apply lt_of_le_of_lt _ (hM.trans_lt hk)
+    have h := hp p.natDegree
+    rw [coeff_natDegree] at h
+    have h' : |p.leadingCoeff| ≤ (M : ℤ) := by exact_mod_cast h
+    exact_mod_cast (by simpa only [Int.natCast_natAbs] using h' :
+      (p.leadingCoeff.natAbs : ℤ) ≤ M)
+  have hJC : J ≤ mahlerPairBound d := by omega
+  have hL₁ := hlt A.leadingCoeff (leadingCoeff_ne_zero.mpr hA.ne_zero) hJC
+    (hbounds A.natDegree).1.2
+  have hL₂ := hlt A₂.leadingCoeff (leadingCoeff_ne_zero.mpr hA₂) hJC
+    (hbounds A₂.natDegree).2.2
+  have hRτ := hlt R hR (by omega : companionResultantHeight L J ≤ mahlerPairBound d)
+    hresbound
   let Q₁ := mahlerSpecialize A l q u
   let Q₂ := mahlerSpecialize A₂ (2 * l + m) q u
   have hQ₁ : Q₁.natDegree = m := mahlerSpecialize_natDegree A hl hq hL₁
@@ -488,7 +517,7 @@ private theorem exists_mahler_approximants {d : ℕ} (hd : 1 ≤ d) : Nonempty (
   rw [hui] at hQ₁e hQ₂e
   have hAc₁ := hcontact τ (by rwa [abs_of_pos hτ])
   rw [abs_of_pos hτ] at hAc₁
-  have hAc₂ : |A₂.eval₂ (eval₂RingHom (Int.castRingHom ℝ) τ) (mahlerF τ)| ≤ E * τ ^ (2 * ν) := by
+  have hAc₂ : |A₂.eval₂ (eval₂RingHom (Int.castRingHom ℝ) τ) (mahlerF τ)| ≤ C * τ ^ (2 * ν) := by
     have heval : A₂.eval₂ (eval₂RingHom (Int.castRingHom ℝ) τ) (mahlerF τ) =
         (1 - τ) ^ m * A.eval₂ (eval₂RingHom (Int.castRingHom ℝ) (τ ^ 2)) (mahlerF (τ ^ 2)) := by
       conv_lhs => rw [mahlerF_functional τ hτnorm]
@@ -510,10 +539,14 @@ private theorem exists_mahler_approximants {d : ℕ} (hd : 1 ≤ d) : Nonempty (
       rw [one_mul]
       exact mul_le_mul_of_nonneg_right hC₁C (by positivity)
     · change |Q₁.eval₂ (Int.castRingHom ℝ) (xi B)| ≤
-        C * (q : ℝ) ^ (1 * s) / (q : ℝ) ^ (1 * s * d + 1)
-      have hbound := abs_specialized_eval_le hq' hu'.le huq' (zero_le_one.trans hE) hQ₁e hAc₁
-      rw [one_mul, mul_comm s d]
-      exact hbound.trans (by gcongr)
+        C * (q : ℝ) ^ (1 * s) / (q : ℝ) ^ (1 * s * d + m)
+      have hbound := abs_specialized_eval_le hq' hu'.le huq' (show 0 ≤ C by positivity) hQ₁e hAc₁
+      rw [one_mul]
+      apply hbound.trans
+      apply div_le_div_of_nonneg_left (by positivity) (by positivity)
+      apply pow_le_pow_right₀ hq₁
+      dsimp only [ν, s]
+      nlinarith
   · change Q₂.natDegree = m ∧ _
     have h2s : 2 * l + m + m = 2 * s := by omega
     refine ⟨hQ₂, fun j => (hheight₂ q u hq huq j).trans ?_, ?_⟩
@@ -521,15 +554,32 @@ private theorem exists_mahler_approximants {d : ℕ} (hd : 1 ≤ d) : Nonempty (
       rw [hm₂, h2s]
       exact mul_le_mul_of_nonneg_right hC₂C (by positivity)
     · change |Q₂.eval₂ (Int.castRingHom ℝ) (xi B)| ≤
-        C * (q : ℝ) ^ (2 * s) / (q : ℝ) ^ (2 * s * d + 1)
-      have hbound := abs_specialized_eval_le hq' hu'.le huq' (zero_le_one.trans hE) hQ₂e hAc₂
+        C * (q : ℝ) ^ (2 * s) / (q : ℝ) ^ (2 * s * d + m)
+      have hbound := abs_specialized_eval_le hq' hu'.le huq' (show 0 ≤ C by positivity) hQ₂e hAc₂
       rw [hm₂, h2s] at hbound
       apply hbound.trans
-      apply div_le_div₀ (by positivity) (mul_le_mul_of_nonneg_right hEC (by positivity)) (by positivity)
+      apply div_le_div_of_nonneg_left (by positivity) (by positivity)
       apply pow_le_pow_right₀ hq₁
-      dsimp [ν]
-      rw [show 2 * (d * s + 1) = 2 * s * d + 2 by ring]
-      omega
+      dsimp only [ν, s]
+      nlinarith
+
+/-- Proposition 3.1 with a computable height constant and a quadratic exponent. -/
+theorem mahler_transcendence_measure_explicit (d : ℕ) (hd : 1 ≤ d) :
+    ∀ (B : ℕ), 2 ≤ B → ∀ H : ℝ, 1 ≤ H → ∀ P : ℤ[X], P ≠ 0 →
+      P.natDegree ≤ d → (∀ j, |(P.coeff j : ℝ)| ≤ H) →
+      ((mahlerC d : ℝ) * (B : ℝ) * H) ^ (-(mahlerExp d : ℤ)) ≤
+        |P.eval₂ (Int.castRingHom ℝ) (xi B)| := by
+  obtain ⟨A⟩ := exists_mahler_approximants hd
+  let K := (2 : ℝ) ^ d * (d + 1)
+  have hK : 1 ≤ K := one_le_mul_of_one_le_of_one_le (one_le_pow₀ (by norm_num : (1 : ℝ) ≤ 2))
+    (le_add_of_nonneg_left (Nat.cast_nonneg _))
+  have hC : 1 ≤ (mahlerScale d : ℝ) ^ 2 :=
+    one_le_pow₀ (by exact_mod_cast one_le_mahlerScale d)
+  rw [show mahlerExp d = (18 * d + 8) * d by simp only [mahlerExp, Nat.pow_eq]; ring,
+    show (mahlerC d : ℝ) = (mahlerScale d : ℝ) ^ 2 * K by simp [mahlerC, K, Nat.pow_eq]]
+  exact integer_polynomial_measure_by_degree d xi hK
+    (fun {_ _ _} he hne hd {_} hH hP j => integer_factor_height_le d he hne hd hH hP j)
+    hC _ (mahler_irreducible_lower_bound A)
 
 /-- Proposition 3.1. Base-uniform polynomial lower bound for the Mahler product at the
 reciprocal of an integral radix. The constants depend only on the degree. -/
@@ -539,15 +589,10 @@ theorem mahler_transcendence_measure_uniform (d : ℕ) :
       P.natDegree ≤ d → (∀ j, |(P.coeff j : ℝ)| ≤ H) →
       (C * (B : ℝ) * H) ^ (-(a : ℤ)) ≤ |P.eval₂ (Int.castRingHom ℝ) (xi B)| := by
   let D := max 1 d
-  obtain ⟨A⟩ := exists_mahler_approximants (d := D) (le_max_left _ _)
-  let K := (2 : ℝ) ^ D * (D + 1)
-  have hK : 1 ≤ K := by
-    exact one_le_mul_of_one_le_of_one_le (one_le_pow₀ (by norm_num : (1 : ℝ) ≤ 2))
-      (le_add_of_nonneg_left (Nat.cast_nonneg _))
-  obtain ⟨C, hC, a, ha, h⟩ := integer_polynomial_measure_of_irreducible D xi hK
-    (fun {_ _ _} he hne hd {_} hH hP j => integer_factor_height_le D he hne hd hH hP j)
-    (mahler_irreducible_lower_bound A)
-  exact ⟨C, hC, a, ha, fun B hB H hH P hP hd hcoef =>
-    h B hB H hH P hP (hd.trans (le_max_right _ _)) hcoef⟩
+  have hd : 1 ≤ D := le_max_left ..
+  exact ⟨mahlerC D, by exact_mod_cast one_le_mahlerC D,
+    mahlerExp D, one_le_mahlerExp hd, fun B hB H hH P hP hdeg hcoef =>
+      mahler_transcendence_measure_explicit D hd B hB H hH P hP
+        (hdeg.trans (le_max_right _ _)) hcoef⟩
 
 end EffectiveEM.Mahler

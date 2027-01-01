@@ -92,24 +92,18 @@ private theorem abs_eval₂_le_coefficientSum (p : ℤ[X]) {l : ℕ} (hl : p.nat
   rw [Int.coe_castRingHom, abs_mul, abs_pow]
   exact mul_le_of_le_one_right (abs_nonneg _) (pow_le_one₀ (abs_nonneg _) hx)
 
-theorem mahlerSpecialize_height (A : ℤ[X][X]) (l : ℕ) (hl : ∀ j, (A.coeff j).natDegree ≤ l) :
-    ∃ C : ℝ, 1 ≤ C ∧ ∀ (q u : ℕ), 0 < q → u ≤ q → ∀ j : ℕ,
-      |((mahlerSpecialize A l q u).coeff j : ℝ)| ≤ C * (q : ℝ) ^ (l + A.natDegree) := by
-  let C : ℝ := max 1 (∑ j ∈ range (A.natDegree + 1), coefficientSum (A.coeff j) l)
-  have hC : 1 ≤ C := le_max_left _ _
-  refine ⟨C, hC, fun q u hq hu j ↦ ?_⟩
+private theorem mahlerSpecialize_height_of_sum (A : ℤ[X][X]) (l : ℕ)
+    (hl : ∀ j, (A.coeff j).natDegree ≤ l) {C : ℝ} (hC : 0 ≤ C)
+    (hsum : ∀ j, j ≤ A.natDegree → coefficientSum (A.coeff j) l ≤ C)
+    (q u : ℕ) (hq : 0 < q) (hu : u ≤ q) (j : ℕ) :
+    |((mahlerSpecialize A l q u).coeff j : ℝ)| ≤ C * (q : ℝ) ^ (l + A.natDegree) := by
   have hq' : (1 : ℝ) ≤ q := by exact_mod_cast hq
   have hu' : (u : ℝ) ≤ q := by exact_mod_cast hu
   by_cases hj : j ≤ A.natDegree
-  · have hsum : coefficientSum (A.coeff j) l ≤ C :=
-      (single_le_sum (f := fun i ↦ coefficientSum (A.coeff i) l)
-        (fun i _ ↦ sum_nonneg fun _ _ ↦ abs_nonneg _)
-        (mem_range.mpr (Nat.lt_succ_of_le hj))).trans
-        (le_max_right _ _)
-    have hval : |(A.coeff j).eval₂ (Int.castRingHom ℝ) (1 / (q : ℝ))| ≤ C :=
+  · have hval : |(A.coeff j).eval₂ (Int.castRingHom ℝ) (1 / (q : ℝ))| ≤ C :=
       (abs_eval₂_le_coefficientSum _ (hl j) (by
         rw [abs_of_nonneg (by positivity)]
-        exact (div_le_one (by positivity)).mpr hq')).trans hsum
+        exact (div_le_one (by positivity)).mpr hq')).trans (hsum j hj)
     simp only [mahlerSpecialize_coeff_cast A hl hq hj, abs_mul, abs_pow,
       abs_of_nonneg (Nat.cast_nonneg q : (0 : ℝ) ≤ q),
       abs_of_nonneg (Nat.cast_nonneg u : (0 : ℝ) ≤ u)]
@@ -123,6 +117,28 @@ theorem mahlerSpecialize_height (A : ℤ[X][X]) (l : ℕ) (hl : ∀ j, (A.coeff 
   · have hdeg := mahlerSpecialize_natDegree_le A l q u
     rw [coeff_eq_zero_of_natDegree_lt (hdeg.trans_lt (Nat.lt_of_not_ge hj)), Int.cast_zero, abs_zero]
     positivity
+
+/-- A height bound for each coefficient of a cleared dyadic specialization. -/
+theorem mahlerSpecialize_height_explicit (A : ℤ[X][X]) (l : ℕ)
+    (hl : ∀ j, (A.coeff j).natDegree ≤ l) {H : ℕ}
+    (hh : ∀ j i, |((A.coeff j).coeff i : ℝ)| ≤ H)
+    (q u : ℕ) (hq : 0 < q) (hu : u ≤ q) (j : ℕ) :
+    |((mahlerSpecialize A l q u).coeff j : ℝ)| ≤
+      (((l + 1) * H : ℕ) : ℝ) * (q : ℝ) ^ (l + A.natDegree) := by
+  refine mahlerSpecialize_height_of_sum A l hl (by positivity) ?_ q u hq hu j
+  intro a _
+  exact (sum_le_sum (s := range (l + 1)) (fun i _ => hh a i)).trans_eq (by simp)
+
+theorem mahlerSpecialize_height (A : ℤ[X][X]) (l : ℕ) (hl : ∀ j, (A.coeff j).natDegree ≤ l) :
+    ∃ C : ℝ, 1 ≤ C ∧ ∀ (q u : ℕ), 0 < q → u ≤ q → ∀ j : ℕ,
+      |((mahlerSpecialize A l q u).coeff j : ℝ)| ≤ C * (q : ℝ) ^ (l + A.natDegree) := by
+  let C : ℝ := max 1 (∑ j ∈ range (A.natDegree + 1), coefficientSum (A.coeff j) l)
+  have hC : 1 ≤ C := le_max_left _ _
+  refine ⟨C, hC, mahlerSpecialize_height_of_sum A l hl (zero_le_one.trans hC) ?_⟩
+  intro j hj
+  exact (single_le_sum (f := fun i ↦ coefficientSum (A.coeff i) l)
+    (fun i _ ↦ sum_nonneg fun _ _ ↦ abs_nonneg _)
+    (mem_range.mpr (Nat.lt_succ_of_le hj))).trans (le_max_right _ _)
 
 theorem mahlerSpecialize_map (A : ℤ[X][X]) {l q u : ℕ}
     (hl : ∀ j, (A.coeff j).natDegree ≤ l) (hq : 0 < q) (hu : 0 < u) :

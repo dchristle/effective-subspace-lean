@@ -10,6 +10,30 @@ namespace EffectiveEM.Cascade
 
 open EffectiveEM.Mahler
 
+private def productDegree (W : ℕ) : ℕ := W * Nat.pow 2 W
+
+private def differenceHeight (W : ℕ) : ℕ := 1 + Nat.pow ((productDegree W + 1) * 2) W
+
+private def inverseDegree (W : ℕ) : ℕ := W * productDegree W
+
+private def inverseHeight (W : ℕ) : ℕ :=
+  1 + W * Nat.pow ((inverseDegree W + 1) * differenceHeight W) W
+
+private def termDegree (D W : ℕ) : ℕ := D * inverseDegree W + D
+
+/-- Coefficient majorant for the inverse-series truncations of bidegree at most `(D,D)`. -/
+def inverseCoefficientBound (D W : ℕ) : ℕ :=
+  (termDegree D W + 1) * Nat.pow ((D * inverseDegree W + 1) * inverseHeight W) D
+
+private def unitBound (d H : ℕ) : ℕ := (d + 1) * ((d + 1) * H)
+
+/-- Tail majorant on the interval `[0,1/4]` for all inverse-series truncations. -/
+def inverseTailBound (D W : ℕ) : ℕ :=
+  let K := unitBound (productDegree W) (differenceHeight W)
+  let A := unitBound (inverseDegree W) (inverseHeight W)
+  let V := unitBound (termDegree D W) (inverseCoefficientBound D W)
+  1 + (3 * (Nat.pow K W + 2 * A) * D * Nat.pow (max 3 A) D + V)
+
 noncomputable section
 
 open Polynomial Finset
@@ -140,22 +164,108 @@ private def invTerm (W a b : ℕ) : ℤ[X] := inversePoly W ^ a * X ^ b
 /-- The fixed integral coefficients of the inverse Mahler series times a monomial. -/
 def truncatedInvCoeff (W a b j : ℕ) : ℤ := (invTerm W a b).coeff j
 
-private theorem truncatedInvCoeff_bound (W a b : ℕ) :
-    ∃ K : ℝ, 0 ≤ K ∧ ∀ t : ℝ, 0 ≤ t → t ≤ 1 / 4 →
+private theorem dropPrefix_bound {p : ℤ[X]} {d : ℕ} {H : ℝ} (hp : PolyBound p d H) (W : ℕ) :
+    PolyBound (dropPrefix W p) d H := by
+  induction W generalizing p with
+  | zero => exact hp
+  | succ W ih =>
+    apply ih
+    exact ⟨natDegree_divX_le.trans hp.1, fun i => by rw [coeff_divX]; exact hp.2 _⟩
+
+private theorem unitBound_spec {p : ℤ[X]} {d H : ℕ} (hp : PolyBound p d H) :
+    unitEvalBound p ≤ (unitBound d H : ℝ) := by
+  have hdeg : ((p.natDegree + 1 : ℕ) : ℝ) ≤ ((d + 1 : ℕ) : ℝ) := by
+    exact_mod_cast Nat.succ_le_succ hp.1
+  unfold unitEvalBound unitBound
+  rw [Nat.cast_mul, Nat.cast_mul]
+  refine mul_le_mul hdeg ?_ (by positivity) (by positivity)
+  calc
+    _ ≤ ∑ _i ∈ range (p.natDegree + 1), (H : ℝ) := sum_le_sum fun i _ => hp.2 i
+    _ = ((p.natDegree + 1 : ℕ) : ℝ) * H := by simp
+    _ ≤ _ := mul_le_mul_of_nonneg_right hdeg (by positivity)
+
+private theorem monomial_bound {j d : ℕ} (hj : j ≤ d) : PolyBound (X ^ j) d 1 := by
+  refine ⟨by simpa using hj, fun i => ?_⟩
+  simp only [coeff_X_pow]
+  split <;> simp
+
+private theorem power_bound {p : ℤ[X]} {d H : ℕ} (hp : PolyBound p d H) (hH : 1 ≤ H)
+    {j m : ℕ} (hj : j ≤ m) :
+    PolyBound (p ^ j) (m * d) ((((m * d + 1) * H) ^ m : ℕ) : ℝ) := by
+  have hdeg := Nat.mul_le_mul_right d hj
+  have h := PolyBound.prod (range j) (fun _ => p) (K := ((m * d + 1 : ℕ) : ℝ))
+    (by rw [card_range]; exact_mod_cast Nat.succ_le_succ hdeg) (fun _ _ => hp)
+  rw [prod_const, card_range] at h
+  rw [Nat.cast_pow, Nat.cast_mul]
+  have hbase : 1 ≤ (m * d + 1) * H := Nat.mul_pos (Nat.succ_pos _) hH
+  exact h.mono hdeg (pow_le_pow_right₀ (by exact_mod_cast hbase) hj)
+
+private theorem difference_bound (W : ℕ) :
+    PolyBound (1 - preProduct W) (productDegree W) (differenceHeight W) := by
+  have h : PolyBound (preProduct W) (productDegree W)
+      ((((productDegree W + 1 : ℕ) : ℝ) * 2) ^ W) := by
+    unfold preProduct mahlerPartialProduct productDegree
+    have hp := PolyBound.prod (range W) (fun j => 1 - (X : ℤ[X]) ^ (2 ^ j))
+      (d := 2 ^ W) (K := ((productDegree W + 1 : ℕ) : ℝ)) (H := 2)
+      (by simp [productDegree, Nat.pow_eq]) (fun j hj => by
+        rw [show (2 : ℝ) = 1 + 1 by norm_num]
+        exact (PolyBound.one.mono (Nat.zero_le _) le_rfl).sub
+          (monomial_bound (Nat.pow_le_pow_right (by decide) (mem_range.mp hj).le)))
+    simpa only [card_range, productDegree, Nat.pow_eq] using hp
+  simpa only [differenceHeight, Nat.pow_eq, Nat.cast_add, Nat.cast_one, Nat.cast_pow, Nat.cast_mul,
+    Nat.cast_ofNat] using (PolyBound.one.mono (Nat.zero_le _) le_rfl).sub h
+
+private theorem inverse_bound (W : ℕ) :
+    PolyBound (inversePoly W) (inverseDegree W) (inverseHeight W) := by
+  have h := PolyBound.sum (range W) (fun j => (1 - preProduct W) ^ j)
+    (fun _ hj => power_bound (difference_bound W) (by unfold differenceHeight; omega)
+      (mem_range.mp hj).le)
+  rw [card_range] at h
+  apply h.mono le_rfl
+  rw [inverseHeight, Nat.cast_add, Nat.cast_mul]
+  exact le_add_of_nonneg_left (by positivity)
+
+private theorem term_bound (D W : ℕ) (a b : Fin (D + 1)) :
+    PolyBound (invTerm W a b) (termDegree D W) (inverseCoefficientBound D W) := by
+  have h := (power_bound (inverse_bound W) (by unfold inverseHeight; omega)
+    (Nat.le_of_lt_succ a.isLt)).mul (monomial_bound (Nat.le_of_lt_succ b.isLt))
+  rw [mul_one] at h
+  rw [inverseCoefficientBound, Nat.cast_mul]
+  exact h
+
+theorem truncatedInvCoeff_le (D W : ℕ) (a b : Fin (D + 1)) (j : ℕ) :
+    |(truncatedInvCoeff W a b j : ℝ)| ≤ (inverseCoefficientBound D W : ℝ) :=
+  (term_bound D W a b).2 j
+
+private theorem truncatedInvCoeff_bound (D W a b : ℕ) (ha : a ≤ D) (hb : b ≤ D) :
+    ∀ t : ℝ, 0 ≤ t → t ≤ 1 / 4 →
       |(mahlerF t)⁻¹ ^ a * t ^ b - ∑ j ∈ range W, (truncatedInvCoeff W a b j : ℝ) * t ^ j| ≤
-        K * t ^ W := by
+        (inverseTailBound D W : ℝ) * t ^ W := by
   let K := unitEvalBound ((1 - preProduct W).divX)
   let A := unitEvalBound (inversePoly W)
   let M := 3 * (K ^ W + 2 * A)
   let P := invTerm W a b
   let U := M * a * max 3 A ^ (a - 1)
   let V := unitEvalBound (dropPrefix W P)
-  have hU : 0 ≤ U := by
-    have := unitEvalBound_nonneg ((1 - preProduct W).divX)
-    have := unitEvalBound_nonneg (inversePoly W)
-    dsimp [U, M, K, A]
-    positivity
-  refine ⟨U + V, add_nonneg hU (unitEvalBound_nonneg _), fun t ht ht' => ?_⟩
+  have hUV : U + V ≤ (inverseTailBound D W : ℝ) := by
+    have hK : K ≤ (unitBound (productDegree W) (differenceHeight W) : ℝ) :=
+      unitBound_spec (dropPrefix_bound (difference_bound W) 1)
+    have hA : A ≤ (unitBound (inverseDegree W) (inverseHeight W) : ℝ) :=
+      unitBound_spec (inverse_bound W)
+    have hV : V ≤ (unitBound (termDegree D W) (inverseCoefficientBound D W) : ℝ) :=
+      unitBound_spec (dropPrefix_bound
+        (term_bound D W ⟨a, Nat.lt_succ_of_le ha⟩ ⟨b, Nat.lt_succ_of_le hb⟩) W)
+    have hK₀ : 0 ≤ K := unitEvalBound_nonneg _
+    have hA₀ : 0 ≤ A := unitEvalBound_nonneg _
+    unfold inverseTailBound
+    simp only [Nat.pow_eq, Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_max, Nat.cast_ofNat]
+    refine le_trans (add_le_add ?_ hV) (le_add_of_nonneg_left (by positivity))
+    unfold U M
+    have hpow := (pow_le_pow_right₀ (show 1 ≤ max 3 A by norm_num) (show a - 1 ≤ D by omega)).trans
+      (pow_le_pow_left₀ (by positivity) (max_le_max (le_refl 3) hA) D)
+    exact mul_le_mul (by gcongr) hpow (by positivity) (by positivity)
+  intro t ht ht'
+  refine le_trans ?_ (mul_le_mul_of_nonneg_right hUV (pow_nonneg ht _))
   have ht1 : |t| ≤ 1 := by rw [abs_of_nonneg ht]; linarith
   have hf : (0 : ℝ) < mahlerF t := (mahlerF_near_one ht (by linarith)).1
   have hf₃ : |(mahlerF t)⁻¹| ≤ 3 := by
@@ -189,18 +299,21 @@ private theorem truncatedInvCoeff_bound (W a b : ℕ) :
   exact (abs_add_le _ _).trans (add_le_add hp hv)
 
 /-- One tail bound works for every inverse-series truncation in the finite cascade. -/
+theorem truncatedInvCoeff_uniform_explicit (D W : ℕ) :
+    ∀ (a b : Fin (D + 1)) (t : ℝ), 0 ≤ t → t ≤ 1 / 4 →
+      |(mahlerF t)⁻¹ ^ a.val * t ^ b.val -
+        ∑ j : Fin W, (truncatedInvCoeff W a.val b.val j.val : ℝ) * t ^ j.val| ≤
+          (inverseTailBound D W : ℝ) * t ^ W := by
+  intro a b t ht ht'
+  rw [Fin.sum_univ_eq_sum_range (fun j : ℕ => (truncatedInvCoeff W a.val b.val j : ℝ) * t ^ j)]
+  exact truncatedInvCoeff_bound D W a b (Nat.le_of_lt_succ a.isLt) (Nat.le_of_lt_succ b.isLt) t ht ht'
+
 theorem truncatedInvCoeff_uniform (D W : ℕ) :
     ∃ K : ℝ, 1 ≤ K ∧ ∀ (a b : Fin (D + 1)) (t : ℝ), 0 ≤ t → t ≤ 1 / 4 →
       |(mahlerF t)⁻¹ ^ a.val * t ^ b.val -
-        ∑ j : Fin W, (truncatedInvCoeff W a.val b.val j.val : ℝ) * t ^ j.val| ≤ K * t ^ W := by
-  classical
-  have h (i : Fin (D + 1) × Fin (D + 1)) := truncatedInvCoeff_bound W i.1.val i.2.val
-  choose f hf0 hf using h
-  obtain ⟨M, hM⟩ := (Set.finite_range f).bddAbove
-  refine ⟨max 1 M, le_max_left _ _, fun a b t ht ht' => ?_⟩
-  rw [Fin.sum_univ_eq_sum_range (fun j : ℕ => (truncatedInvCoeff W a.val b.val j : ℝ) * t ^ j)]
-  exact (hf (a, b) t ht ht').trans (mul_le_mul_of_nonneg_right
-    ((hM (Set.mem_range_self (a, b))).trans (le_max_right _ _)) (pow_nonneg ht _))
+        ∑ j : Fin W, (truncatedInvCoeff W a.val b.val j.val : ℝ) * t ^ j.val| ≤ K * t ^ W :=
+  ⟨inverseTailBound D W, by exact_mod_cast (show 1 ≤ inverseTailBound D W by
+    exact Nat.le_add_right 1 _), truncatedInvCoeff_uniform_explicit D W⟩
 
 end
 

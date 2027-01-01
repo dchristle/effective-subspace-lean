@@ -241,4 +241,30 @@ theorem uniform_kernel_exclusion (D a : ℕ) :
   obtain ⟨C, hC, e, _, hmeasure⟩ := mahler_transcendence_measure_uniform D
   exact xi_kernel_exclusion_of_measure D a hC e hmeasure
 
+/-- Coefficient in the obstruction to a short integral relation. -/
+def kernelCost (D C e : ℕ) : ℕ := 3 * Nat.pow (D + 1) 2 * Nat.pow C e
+
+/-- Retain the coefficient separately from the powers of the radix and height. -/
+theorem kernel_exclusion_explicit {D C e : ℕ} (hC : 1 ≤ C)
+    (hmeasure : ∀ (B : ℕ), 2 ≤ B → ∀ (H : ℝ), 1 ≤ H →
+      ∀ F : ℤ[X], F ≠ 0 → F.natDegree ≤ D → (∀ i, |(F.coeff i : ℝ)| ≤ H) →
+        ((C : ℝ) * B * H) ^ (-(e : ℤ)) ≤ |F.eval₂ (Int.castRingHom ℝ) (xi B)|)
+    {B k : ℕ} (hB : 2 ≤ B) {H : ℝ} (hH : 1 ≤ H)
+    (hq : (kernelCost D C e : ℝ) * (B : ℝ) ^ e * H ^ (e + 1) < dyadicQ B k)
+    (v : CascadeIndex D → ℤ) (hv : ∀ i, |(v i : ℝ)| ≤ H)
+    (hrel : ∑ i, v i * cascadeVector D B k i = 0) : v = 0 := by
+  by_contra hn
+  obtain ⟨F, hF, hd, hh, hp⟩ := cascadeVector_relation_small_value hB
+    (xi_pos_le_one hB).1.le (xi_pos_le_one hB).2 (xi_sub_dyadicApprox_le hB k)
+    v hn (zero_le_one.trans hH) hv hrel
+  have h := (hmeasure B hB H hH F hF hd hh).trans hp
+  have hpos : 0 < (dyadicQ B k : ℝ) := by exact_mod_cast dyadicQ_pos (by omega : 0 < B) k
+  rw [zpow_neg, zpow_natCast, inv_eq_one_div, div_le_div_iff₀ (by positivity) hpos, one_mul] at h
+  apply hq.not_ge
+  refine h.trans_eq ?_
+  simp only [kernelCost, Nat.pow_eq]
+  push_cast
+  rw [pow_succ, mul_pow, mul_pow]
+  ring
+
 end EffectiveEM.Cascade

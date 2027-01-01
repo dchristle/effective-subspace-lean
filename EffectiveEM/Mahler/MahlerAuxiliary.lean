@@ -1,8 +1,8 @@
+import EffectiveEM.Subspace.SiegelSmallSolutions
 import Mathlib.Algebra.Polynomial.Bivariate
 import Mathlib.Algebra.Polynomial.OfFn
 import Mathlib.LinearAlgebra.Dimension.Constructions
 import Mathlib.Order.SuccPred.ENat
-import Mathlib.RingTheory.Localization.Integer
 import Mathlib.RingTheory.PowerSeries.Expand
 import Mathlib.RingTheory.PowerSeries.Order
 import Mathlib.RingTheory.Polynomial.GaussLemma
@@ -19,49 +19,71 @@ solution whose evaluated series has high order.
 
 namespace EffectiveEM.Mahler
 
-open scoped BigOperators ENat nonZeroDivisors Polynomial Polynomial.Bivariate
+open scoped BigOperators ENat Polynomial Polynomial.Bivariate
 open Polynomial Matrix
 
 /-- The polynomial is viewed as a polynomial in `Y` with coefficients in `ℤ[X]`. -/
 noncomputable def contactEval (f : PowerSeries ℤ) : ℤ[X][Y] →+* PowerSeries ℤ :=
   eval₂RingHom coeToPowerSeries.ringHom f
 
-private theorem exists_integer_kernel_vector {ι ρ : Type*} [Fintype ι] [Fintype ρ]
-    (A : Matrix ρ ι ℤ) (hcard : Fintype.card ρ < Fintype.card ι) :
-    ∃ v : ι → ℤ, v ≠ 0 ∧ A *ᵥ v = 0 := by
+private theorem exists_bounded_kernel_vector {ι ρ : Type*} [Fintype ι] [Fintype ρ]
+    (A : Matrix ρ ι ℤ) (hcard : Fintype.card ρ < Fintype.card ι)
+    {H : ℤ} (hH : 1 ≤ H) (hA : ∀ i j, |A i j| ≤ H) :
+    ∃ v : ι → ℤ, v ≠ 0 ∧ A *ᵥ v = 0 ∧
+      ∀ i, |v i| ≤ (Fintype.card ι).factorial * H ^ Fintype.card ι := by
+  classical
   let L := (A.map (Int.castRingHom ℚ)).mulVecLin
   have hL : ¬ Function.Injective L := by
     intro hi
     have := LinearMap.finrank_le_finrank_of_injective hi
     simp only [Module.finrank_pi] at this
     exact (not_le_of_gt hcard) this
-  obtain ⟨v, hv, hv0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot (mt LinearMap.ker_eq_bot.mp hL)
-  obtain ⟨t, ht⟩ := IsLocalization.exist_integer_multiples_of_finite (ℤ⁰) v
-  choose w hw using ht
-  have ht0 : (t : ℤ) ≠ 0 := nonZeroDivisors.ne_zero t.prop
-  have hw' (i : ι) : (w i : ℚ) = (t : ℤ) * v i := hw i
-  refine ⟨w, ?_, ?_⟩
-  · intro h
-    apply hv0
-    ext i
-    have hi := hw' i
-    rw [h, Pi.zero_apply, Int.cast_zero, eq_comm, mul_eq_zero] at hi
-    exact hi.resolve_left (Int.cast_ne_zero.mpr ht0)
-  · ext j
-    suffices ((A *ᵥ w) j : ℚ) = 0 by exact_mod_cast this
-    simp only [Matrix.mulVec, dotProduct, Int.cast_sum, Int.cast_mul, hw']
-    have hj : (∑ i, (A j i : ℚ) * v i) = 0 := congrFun (LinearMap.mem_ker.mp hv) j
-    calc
-      (∑ i, (A j i : ℚ) * ((t : ℤ) * v i)) = (t : ℤ) * ∑ i, (A j i : ℚ) * v i := by
-        rw [Finset.mul_sum]
-        exact Finset.sum_congr rfl fun _ _ => by ring
-      _ = 0 := by rw [hj, mul_zero]
+  by_contra! h
+  apply hL
+  apply LinearMap.ker_eq_bot.mp
+  rw [show LinearMap.ker L = _ from Subspace.rational_kernel_span_bounded_integer A H hH hA]
+  apply eq_bot_iff.mpr
+  apply Submodule.span_le.mpr
+  rintro v ⟨w, hw, hh, rfl⟩
+  have hw0 : w = 0 := by
+    by_contra hw0
+    obtain ⟨i, hi⟩ := h w hw0 hw
+    exact (not_lt.mpr (hh i)) hi
+  simp [hw0]
+  rfl
 
-/-- Every formal series has a nonzero bounded-bidegree auxiliary polynomial
-with any prescribed contact order below the dimension of the coefficient space. -/
-theorem exists_high_contact_polynomial (f : PowerSeries ℤ) (L N : ℕ)
-    (hcount : N < (L + 1) ^ 2) :
+private theorem abs_power_coeff_le {f : PowerSeries ℤ} {N : ℕ} {H : ℤ}
+    (hb : ∀ i < N, |PowerSeries.coeff i f| ≤ H) (j n : ℕ) (hn : n < N) :
+    |PowerSeries.coeff n (f ^ j)| ≤ ((N : ℤ) * H) ^ j := by
+  have hH : 0 ≤ H := (abs_nonneg _).trans (hb n hn)
+  induction j generalizing n with
+  | zero =>
+    rw [pow_zero, pow_zero, PowerSeries.coeff_one]
+    split <;> simp
+  | succ j ih =>
+    rw [pow_succ, PowerSeries.coeff_mul, pow_succ]
+    refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+    calc
+      _ ≤ ∑ _p ∈ Finset.antidiagonal n, ((N : ℤ) * H) ^ j * H := by
+        apply Finset.sum_le_sum
+        intro p hp
+        have h := Finset.mem_antidiagonal.mp hp
+        rw [abs_mul]
+        exact mul_le_mul (ih p.1 (by omega)) (hb p.2 (by omega)) (abs_nonneg _) (by positivity)
+      _ = ((N : ℤ) * H) ^ j * ((n + 1 : ℤ) * H) := by simp; ring
+      _ ≤ _ := by gcongr; omega
+
+/-- Integral coefficient bound for a contact system with bidegree limit `L` and
+`N` constraints, given an initial series coefficient bound `H`. -/
+def contactHeight (L N H : ℕ) : ℕ :=
+  let n := Nat.pow (L + 1) 2
+  n.factorial * Nat.pow (Nat.pow (N * H + 1) L) n
+
+/-- The contact conditions have a nonzero integral solution with bounded height. -/
+theorem exists_bounded_contact_polynomial (f : PowerSeries ℤ) (L N H : ℕ)
+    (hcount : N < (L + 1) ^ 2) (hb : ∀ i < N, |PowerSeries.coeff i f| ≤ (H : ℤ)) :
     ∃ A : ℤ[X][Y], A ≠ 0 ∧ A.natDegree ≤ L ∧ (Bivariate.swap A).natDegree ≤ L ∧
+      (∀ j i, |(A.coeff j).coeff i| ≤ (contactHeight L N H : ℤ)) ∧
       (N : ℕ∞) ≤ (contactEval f A).order := by
   classical
   let ι := Fin (L + 1) × Fin (L + 1)
@@ -69,7 +91,18 @@ theorem exists_high_contact_polynomial (f : PowerSeries ℤ) (L N : ℕ)
   let M : Matrix (Fin N) ι ℤ := fun j i => PowerSeries.coeff j (contactEval f (mon i 1))
   have hcard : Fintype.card (Fin N) < Fintype.card ι := by
     simpa [ι, pow_two] using hcount
-  obtain ⟨v, hv0, hv⟩ := exists_integer_kernel_vector M hcard
+  have hM : ∀ j i, |M j i| ≤ ((N : ℤ) * H + 1) ^ L := by
+    intro j i
+    simp only [M, mon, contactEval, coe_eval₂RingHom, eval₂_monomial,
+      coeToPowerSeries.ringHom_apply, Polynomial.coe_monomial, ← PowerSeries.X_pow_eq,
+      PowerSeries.coeff_X_pow_mul']
+    split
+    · refine (abs_power_coeff_le hb i.2 _ (by omega)).trans ?_
+      exact (pow_le_pow_left₀ (by positivity) (by omega : (N : ℤ) * H ≤ N * (H : ℤ) + 1) _).trans
+        (pow_le_pow_right₀ (by simp; positivity) (Nat.le_of_lt_succ i.2.isLt))
+    · rw [abs_zero]; positivity
+  obtain ⟨v, hv0, hv, hh⟩ := exists_bounded_kernel_vector M hcard (one_le_pow₀
+    (by simp; positivity)) hM
   let A := ∑ i : ι, mon i (v i)
   have hcoeff (i : ι) : (A.coeff i.2).coeff i.1 = v i := by
     simp only [A, mon, finsetSum_coeff]
@@ -95,7 +128,23 @@ theorem exists_high_contact_polynomial (f : PowerSeries ℤ) (L N : ℕ)
     apply natDegree_sum_le_of_forall_le
     intro i _
     exact (natDegree_monomial_le _).trans (Nat.le_of_lt_succ i.1.isLt)
-  refine ⟨A, hA, hdeg, hswap, PowerSeries.nat_le_order _ _ fun j hj => ?_⟩
+  refine ⟨A, hA, hdeg, hswap, ?_, PowerSeries.nat_le_order _ _ fun j hj => ?_⟩
+  · intro j i
+    by_cases h : j < L + 1 ∧ i < L + 1
+    · let k : ι := (⟨i, h.2⟩, ⟨j, h.1⟩)
+      change |(A.coeff k.2).coeff k.1| ≤ _
+      rw [hcoeff]
+      simpa only [contactHeight, Nat.pow_eq, ι, Fintype.card_prod, Fintype.card_fin, pow_two,
+        Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_one] using hh k
+    · have hz : (A.coeff j).coeff i = 0 := by
+        simp only [A, mon, finsetSum_coeff]
+        apply Finset.sum_eq_zero
+        intro k _
+        by_cases he : j = k.2.val
+        · have hne : i ≠ k.1.val := by omega
+          simp [coeff_monomial, he, hne]
+        · simp [coeff_monomial, he]
+      rw [hz, abs_zero]; positivity
   have hs (i : ι) : PowerSeries.coeff j (contactEval f (mon i (v i))) = M ⟨j, hj⟩ i * v i := by
     have hmon : PowerSeries.monomial i.1 (v i) =
         PowerSeries.C (v i) * PowerSeries.monomial i.1 1 := by
@@ -105,6 +154,21 @@ theorem exists_high_contact_polynomial (f : PowerSeries ℤ) (L N : ℕ)
       coeToPowerSeries.ringHom_apply, Polynomial.coe_monomial]
     rw [hmon, mul_assoc, PowerSeries.coeff_C_mul, mul_comm]
   simpa only [A, map_sum, hs, Matrix.mulVec, dotProduct, Pi.zero_apply] using congrFun hv ⟨j, hj⟩
+
+/-- Every formal series has a nonzero bounded-bidegree auxiliary polynomial
+with any prescribed contact order below the dimension of the coefficient space. -/
+theorem exists_high_contact_polynomial (f : PowerSeries ℤ) (L N : ℕ)
+    (hcount : N < (L + 1) ^ 2) :
+    ∃ A : ℤ[X][Y], A ≠ 0 ∧ A.natDegree ≤ L ∧ (Bivariate.swap A).natDegree ≤ L ∧
+      (N : ℕ∞) ≤ (contactEval f A).order := by
+  let H := ∑ i ∈ Finset.range N, (PowerSeries.coeff i f).natAbs
+  have hb (i : ℕ) (hi : i < N) : |PowerSeries.coeff i f| ≤ (H : ℤ) := by
+    have h : (PowerSeries.coeff i f).natAbs ≤ H :=
+      Finset.single_le_sum (f := fun n => (PowerSeries.coeff n f).natAbs)
+        (fun _ _ => Nat.zero_le _) (Finset.mem_range.mpr hi)
+    simpa using (Int.ofNat_le.mpr h)
+  obtain ⟨A, ha, hd, hs, _, ho⟩ := exists_bounded_contact_polynomial f L N H hcount hb
+  exact ⟨A, ha, hd, hs, ho⟩
 
 private noncomputable def contactBudget (d : ℕ) (A : ℤ[X][Y]) : ℕ :=
   d * ((Bivariate.swap A).natDegree + A.natDegree)
@@ -137,6 +201,44 @@ private lemma exists_irreducible_high_contact_factor (f : PowerSeries ℤ) (d : 
     obtain ⟨Q, hQ, hQA, hQorder⟩ := ih hA ha
     exact ⟨Q, hQ, hQA.trans (dvd_mul_left _ _), hQorder⟩
 
+/-- Positive excess of the contact order survives passage to an irreducible divisor. -/
+theorem exists_irreducible_contact_factor (f : PowerSeries ℤ)
+    (hf : PowerSeries.constantCoeff f ≠ 0) {d : ℕ} (hd : 1 ≤ d)
+    {P : ℤ[X][Y]} (hP : P ≠ 0)
+    (hsurplus : ((d * ((Bivariate.swap P).natDegree + P.natDegree) : ℕ) : ℕ∞) <
+      (contactEval f P).order) :
+    ∃ A : ℤ[X][Y], A ∣ P ∧ Irreducible A ∧ 0 < A.natDegree ∧ A.coeff 0 ≠ 0 ∧
+      ((d * ((Bivariate.swap A).natDegree + A.natDegree) + 1 : ℕ) : ℕ∞) ≤
+        (contactEval f A).order := by
+  obtain ⟨A, hA, hdiv, horder⟩ := exists_irreducible_high_contact_factor f d hP hsurplus
+  have hm : A.natDegree > 0 := by
+    by_contra! hm
+    have hm' : A.natDegree = 0 := by omega
+    obtain ⟨a, rfl⟩ : ∃ a : ℤ[X], A = C a := ⟨A.coeff 0, eq_C_of_natDegree_eq_zero hm'⟩
+    have ha : a ≠ 0 := fun h => hA.ne_zero (by simp [h])
+    have ho : (contactEval f (C a)).order ≤ (a.natDegree : ℕ∞) := by
+      simp only [contactEval, coe_eval₂RingHom, eval₂_C, coeToPowerSeries.ringHom_apply]
+      apply PowerSeries.order_le
+      simpa only [Polynomial.coeff_coe, coeff_natDegree] using (leadingCoeff_ne_zero.mpr ha)
+    have hda : a.natDegree ≤ contactBudget d (C a) := by
+      simpa [contactBudget, Bivariate.swap_C, natDegree_map_eq_of_injective C_injective]
+        using (Nat.le_mul_of_pos_left a.natDegree hd)
+    exact (not_lt_of_ge (ho.trans (ENat.natCast_le_natCast.mpr hda))) horder
+  refine ⟨A, hdiv, hA, hm, ?_, ?_⟩
+  · intro ha₀
+    obtain ⟨Q, hQ⟩ := X_dvd_iff.mpr ha₀
+    have hunit : IsUnit Q := (hA.isUnit_or_isUnit hQ).resolve_left not_isUnit_X
+    have hz : f.order = 0 := by
+      apply le_antisymm ?_ zero_le
+      exact PowerSeries.order_le 0 (by simpa only [PowerSeries.coeff_zero_eq_constantCoeff] using hf)
+    have hX : contactEval f (X : ℤ[X][Y]) = f := by simp [contactEval]
+    have hzero : (contactEval f A).order = 0 := by
+      rw [hQ, map_mul, PowerSeries.order_mul, hX, hz,
+        PowerSeries.order_zero_of_isUnit (hunit.map (contactEval f)), add_zero]
+    exact (not_lt_of_ge (zero_le : (0 : ℕ∞) ≤ _) (hzero ▸ horder)).elim
+  · simpa only [contactBudget, ENat.natCast_add, Nat.cast_one] using
+      (ENat.natCast_add_one_le_iff.mpr horder)
+
 /-- The dimension surplus produces an irreducible factor with contact order
 strictly larger than `d` times the sum of its two degrees. -/
 theorem exists_irreducible_mahler_auxiliary (f : PowerSeries ℤ)
@@ -154,34 +256,8 @@ theorem exists_irreducible_mahler_auxiliary (f : PowerSeries ℤ)
     exact (Nat.mul_le_mul_left d hsum).trans (by simp [N]; ring_nf; omega)
   have hsurplus : (contactBudget d P : ℕ∞) < (contactEval f P).order :=
     (ENat.natCast_lt_natCast.mpr (by omega)).trans_le hord
-  obtain ⟨A, hA, _, horder⟩ := exists_irreducible_high_contact_factor f d hP hsurplus
-  have hm : A.natDegree > 0 := by
-    by_contra! hm
-    have hm' : A.natDegree = 0 := by omega
-    obtain ⟨a, rfl⟩ : ∃ a : ℤ[X], A = C a := ⟨A.coeff 0, eq_C_of_natDegree_eq_zero hm'⟩
-    have ha : a ≠ 0 := fun h => hA.ne_zero (by simp [h])
-    have ho : (contactEval f (C a)).order ≤ (a.natDegree : ℕ∞) := by
-      simp only [contactEval, coe_eval₂RingHom, eval₂_C, coeToPowerSeries.ringHom_apply]
-      apply PowerSeries.order_le
-      simpa only [Polynomial.coeff_coe, coeff_natDegree] using (leadingCoeff_ne_zero.mpr ha)
-    have hda : a.natDegree ≤ contactBudget d (C a) := by
-      simpa [contactBudget, Bivariate.swap_C, natDegree_map_eq_of_injective C_injective]
-        using (Nat.le_mul_of_pos_left a.natDegree hd)
-    exact (not_lt_of_ge (ho.trans (ENat.natCast_le_natCast.mpr hda))) horder
-  refine ⟨A, hA, hm, ?_, ?_⟩
-  · intro ha₀
-    obtain ⟨Q, hQ⟩ := X_dvd_iff.mpr ha₀
-    have hunit : IsUnit Q := (hA.isUnit_or_isUnit hQ).resolve_left not_isUnit_X
-    have hz : f.order = 0 := by
-      apply le_antisymm ?_ zero_le
-      exact PowerSeries.order_le 0 (by simpa only [PowerSeries.coeff_zero_eq_constantCoeff] using hf)
-    have hX : contactEval f (X : ℤ[X][Y]) = f := by simp [contactEval]
-    have hzero : (contactEval f A).order = 0 := by
-      rw [hQ, map_mul, PowerSeries.order_mul, hX, hz,
-        PowerSeries.order_zero_of_isUnit (hunit.map (contactEval f)), add_zero]
-    exact (not_lt_of_ge (zero_le : (0 : ℕ∞) ≤ _) (hzero ▸ horder)).elim
-  · simpa only [contactBudget, ENat.natCast_add, Nat.cast_one] using
-      (ENat.natCast_add_one_le_iff.mpr horder)
+  obtain ⟨A, _, hA⟩ := exists_irreducible_contact_factor f hf hd hP hsurplus
+  exact ⟨A, hA⟩
 
 /-- Clear the denominator of `A(X², Y/(1-X))` by multiplying by
 `(1-X)^deg_Y A`. -/

@@ -15,6 +15,34 @@ open EffectiveEM.Mahler
 open Polynomial Matrix
 open scoped BigOperators Nat
 
+/-- Common height and tail constant for the cascade at positive second degree `d`. -/
+def cascadeC0 (l d : ℕ) : ℕ :=
+  let D := 16 * d
+  let W := 4 * D
+  let m := d * W
+  let L := D * l
+  let ℓ := m * L
+  let K₀ := L + 1
+  let Kα := max 1 (inverseCoefficientBound D W)
+  let R₀ := K₀ * Nat.pow (2 * K₀) D
+  let K_V := m ! * Nat.pow ((ℓ + 1) * (Kα * R₀)) m
+  let K_v := (ℓ + 1) * (K_V * Nat.pow 3 ℓ)
+  let K_Q := (D + 1) * (K₀ * (R₀ * Nat.pow 3 L))
+  let K_L := Nat.pow (Hermite.expCost l 1 1) D
+  let K_T := Nat.pow (D + 1) 2 * K_v * (inverseTailBound D W + K_L * (W * Kα * K_Q))
+  max 1 (max K_V K_T)
+
+theorem one_le_cascadeC0 (l d : ℕ) : 1 ≤ cascadeC0 l d := le_max_left _ _
+
+/-- Exponent of the coefficient height before the affine change of variables. -/
+def cascadeA0 (l d : ℕ) : ℕ :=
+  let D := 16 * d
+  D * (d * (4 * D)) + ((l + 1) * D + D)
+
+theorem one_le_cascadeA0 (l d : ℕ) : 1 ≤ cascadeA0 l (d + 1) := by
+  simp only [cascadeA0]
+  omega
+
 noncomputable section
 
 /-- The cleared remainder coefficients used in the cascade. -/
@@ -164,11 +192,13 @@ private theorem dyadicQ_four_le {B k : ℕ} (hB : 2 ≤ B) (hk : 1 ≤ k) : 4 �
 set_option maxHeartbeats 1200000 in
 /-- Lemma 4.1. At `D = 16 * (d + 1)`, the cascade has more than three quarters as many kernel
 rows as columns. Both the coefficients and the row errors have a common polynomial majorant. -/
-theorem mahler_cascade_kernel (l d : ℕ) :
+theorem mahler_cascade_kernel_explicit (l d : ℕ) :
     let D := 16 * (d + 1)
     let W := 4 * D
     let ℓ := 4 * (d + 1) * D ^ 2 * l
-    ∃ K : ℝ, 1 ≤ K ∧ ∃ A : ℕ, 1 ≤ A ∧
+    let K := (cascadeC0 l (d + 1) : ℝ)
+    let A := cascadeA0 l (d + 1)
+    1 ≤ K ∧ 1 ≤ A ∧
     ∀ (B : ℕ), 2 ≤ B → ∀ H : ℝ, 1 ≤ H → ∀ c : Fin (d + 2) → ℤ[X],
       c (Fin.last (d + 1)) ≠ 0 → (∀ r, PolyBound (c r) l H) →
       let T := (K * (B : ℝ) * H) ^ A
@@ -191,29 +221,35 @@ theorem mahler_cascade_kernel (l d : ℕ) :
   have hℓ : ℓ = 4 * (d + 1) * D ^ 2 * l := by dsimp [ℓ, m, L, W]; ring
   let K₀ : ℝ := ((L + 1 : ℕ) : ℝ)
   let α (a : CascadeIndex D) (j : Fin W) := truncatedInvCoeff W a.1.val a.2.val j.val
-  obtain ⟨Ktail, hKtail, htail⟩ := truncatedInvCoeff_uniform D W
-  let f (i : CascadeIndex D × Fin W) := |(α i.1 i.2 : ℝ)|
-  obtain ⟨M, hM⟩ := (Set.finite_range f).bddAbove
-  let Kα := max 1 M
+  let Ktail : ℝ := inverseTailBound D W
+  have hKtail : 0 ≤ Ktail := Nat.cast_nonneg _
+  have htail := truncatedInvCoeff_uniform_explicit D W
+  let Kα := max 1 (inverseCoefficientBound D W : ℝ)
   have hKα : 1 ≤ Kα := le_max_left _ _
   have hα (a : CascadeIndex D) (j : Fin W) : |(α a j : ℝ)| ≤ Kα :=
-    (hM (Set.mem_range_self (a, j))).trans (le_max_right _ _)
+    (truncatedInvCoeff_le D W a.1 a.2 j).trans (le_max_right _ _)
   let R₀ := K₀ * (2 * K₀) ^ D
   let K_V := (m ! : ℝ) * ((((ℓ + 1 : ℕ) : ℝ) * (Kα * R₀)) ^ m)
   let K_v := ((ℓ + 1 : ℕ) : ℝ) * (K_V * 3 ^ ℓ)
   let K_Q := ((D + 1 : ℕ) : ℝ) * (K₀ * (R₀ * 3 ^ L))
   let K_L := (EffectiveEM.Hermite.expCost l 1 1 : ℝ) ^ D
   let K_T := (Fintype.card (CascadeIndex D) : ℝ) * K_v * (Ktail + K_L * (W * Kα * K_Q))
-  let K := max 1 (max K_V K_T)
+  let K : ℝ := cascadeC0 l (d + 1)
   let rv := D * m
   let rL := (l + 1) * D
   let rT := rv + (rL + D)
-  let A := rT + 1
+  let A := rT
   have hK₀ : 0 ≤ K₀ := Nat.cast_nonneg _
-  have hK : 1 ≤ K := le_max_left _ _
-  have hA : 1 ≤ A := by dsimp [A]; omega
-  change ∃ _, _ ∧ ∃ _, _ ∧ _
-  refine ⟨K, hK, A, hA, fun B hB H hH c hcₙ hc => ?_⟩
+  have hKeq : K = max 1 (max K_V K_T) := by
+    have hcard : Fintype.card (CascadeIndex D) = (D + 1) ^ 2 := by
+      simp [CascadeIndex, pow_two]
+    unfold K K_T
+    rw [hcard]
+    simp only [cascadeC0, K_v, K_V, K_Q, K_L, R₀, Kα, Ktail, K₀, ℓ, m, L, W, D,
+      Nat.pow_eq, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, Nat.cast_mul, Nat.cast_pow, Nat.cast_max]
+  have hK : 1 ≤ K := by rw [hKeq]; exact le_max_left _ _
+  have hA : 1 ≤ A := one_le_cascadeA0 l d
+  refine ⟨hK, hA, fun B hB H hH c hcₙ hc => ?_⟩
   let T := (K * (B : ℝ) * H) ^ A
   have hB' : (1 : ℝ) ≤ B := by exact_mod_cast (show 1 ≤ B by omega)
   have hT : (B : ℝ) ≤ T := by
@@ -222,9 +258,9 @@ theorem mahler_cascade_kernel (l d : ℕ) :
         (le_mul_of_one_le_right (by positivity) hH)
     exact hb.trans (by simpa only [pow_one] using pow_le_pow_right₀ (hB'.trans hb) hA)
   have hV_le_T : K_V * H ^ rv ≤ T := absorb_constant hK hB' hH
-    ((le_max_left _ _).trans (le_max_right _ _)) (by dsimp [rT, A]; omega) hA
+    (by rw [hKeq]; exact (le_max_left _ _).trans (le_max_right _ _)) (Nat.le_add_right ..) hA
   have hTT : K_T * H ^ rT ≤ T := absorb_constant hK hB' hH
-    ((le_max_right _ _).trans (le_max_right _ _)) (by dsimp [A]; omega) hA
+    (by rw [hKeq]; exact (le_max_right _ _).trans (le_max_right _ _)) le_rfl hA
   obtain ⟨p, s, V, free, Δ, hp, hs, hΔ, hfree, hV, hkernel⟩ :=
     cascade_polynomial_kernel d l D W c α hH hKα hc hα
   have hV' (i : Fin s) (a : CascadeIndex D) : PolyBound (V i a) ℓ (K_V * H ^ rv) := by
@@ -312,7 +348,7 @@ theorem mahler_cascade_kernel (l d : ℕ) :
           ((Ktail + K_L * (W * Kα * K_Q)) * H ^ (rL + D)) := by
         rw [he, add_mul]
         apply mul_le_mul_of_nonneg_left _ (by unfold Kv K_v K_V R₀; positivity)
-        exact add_le_add (le_mul_of_one_le_right (zero_le_one.trans hKtail) hH1) le_rfl
+        exact add_le_add (le_mul_of_one_le_right hKtail hH1) le_rfl
       _ = K_T * H ^ rT := by unfold Kv K_T rT; rw [pow_add]; ring
       _ ≤ T := hTT
   have hWt : q ^ (2 * D) * t ^ W = 1 / q ^ (2 * D) := by
@@ -324,6 +360,28 @@ theorem mahler_cascade_kernel (l d : ℕ) :
     _ ≤ q ^ (2 * D) * (T * t ^ W) := mul_le_mul_of_nonneg_left
       (hrow.trans (mul_le_mul_of_nonneg_right hT' (pow_nonneg ht _))) (pow_nonneg hq.le _)
     _ = T / q ^ (2 * D) := by rw [mul_left_comm, hWt, mul_one_div]
+
+/-- Existence form of the uniform cascade bound. -/
+theorem mahler_cascade_kernel (l d : ℕ) :
+    let D := 16 * (d + 1)
+    let W := 4 * D
+    let ℓ := 4 * (d + 1) * D ^ 2 * l
+    ∃ K : ℝ, 1 ≤ K ∧ ∃ A : ℕ, 1 ≤ A ∧
+    ∀ (B : ℕ), 2 ≤ B → ∀ H : ℝ, 1 ≤ H → ∀ c : Fin (d + 2) → ℤ[X],
+      c (Fin.last (d + 1)) ≠ 0 → (∀ r, PolyBound (c r) l H) →
+      let T := (K * (B : ℝ) * H) ^ A
+      (B : ℝ) ≤ T ∧
+      ∃ (s : ℕ) (V : Matrix (Fin s) (CascadeIndex D) ℤ[X])
+        (free : Fin s ↪ CascadeIndex D) (Δ : ℤ[X]),
+        3 * (D + 1) ^ 2 < 4 * s ∧ Δ ≠ 0 ∧
+        (∀ i j, V i (free j) = if i = j then Δ else 0) ∧
+        (∀ i a, PolyBound (V i a) ℓ T) ∧
+        ∀ (k : ℕ), 1 ≤ k →
+          |∑ r, expEval (c r) * (xi B) ^ r.val| ≤ ((dyadicQ B k : ℝ) ^ W)⁻¹ →
+          ∀ i, |∑ a : CascadeIndex D, expEval (V i a) * (cascadeVector D B k a : ℝ)| ≤
+            T / (dyadicQ B k : ℝ) ^ (2 * D) := by
+  obtain ⟨hK, hA, h⟩ := mahler_cascade_kernel_explicit l d
+  exact ⟨_, hK, _, hA, h⟩
 
 end
 
