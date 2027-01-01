@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "Please cite this software if you use the formalization."
+title: "Effective Algebraic Independence Measures for e and the Thue–Morse Constant (Lean 4 Formalization)"
+type: software
+version: "1.0.0"
+license: Apache-2.0
+repository-code: "https://github.com/dchristle/effective-subspace-lean"
+authors:
+  - family-names: "Christle"
+    given-names: "David J."
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0000-0001-9338-3335"
+    email: "research@christle.is"
+keywords:
+  - Lean 4
+  - Mathlib
+  - algebraic independence
+  - Thue–Morse constant
+  - transcendence measures
+  - Diophantine approximation
+  - formal verification
+abstract: >-
+  Complete end-to-end formalization in Lean 4.37.1 and Mathlib v4.37.1. For
+  every fixed bidegree, the library proves a polynomial lower bound for the
+  absolute value of a nonzero integer polynomial evaluated at e and the base-B
+  Thue–Morse constant, uniformly in the base and coefficient height. It extends
+  the bound to every fixed nonzero rational power of e. The proofs include the
+  univariate Hermite measure, the effective exponential subspace box, the Mahler
+  measure, the auxiliary construction and the finite-dimensional descent.
