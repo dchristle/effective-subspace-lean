@@ -207,4 +207,21 @@ theorem exists_descent_monomial_bases {μ : Type*} {L : ℕ}
   · rw [hdegree₀]
     exact Submodule.subset_span
 
+/-- The term of index `18m` in the expansion of `(18 + 1)^(19m)` bounds
+the number of monomials sharply enough to force a slow dimension step. -/
+theorem descent_cutoff {m : ℕ} (hm : 1 ≤ m) :
+    4 ^ (18 * m) * (m + 18 * m).choose (18 * m) < 5 ^ (18 * m) := by
+  have h : 18 ^ (18 * m) * (m + 18 * m).choose (18 * m) ≤ 19 ^ (19 * m) := by
+    conv_rhs => rw [show 19 * m = m + 18 * m by omega, show 19 = 18 + 1 by rfl, add_pow]
+    simpa only [one_pow, mul_one, Nat.cast_id] using
+      (Finset.single_le_sum
+        (f := fun i => (18 : ℕ) ^ i * 1 ^ (m + 18 * m - i) * (m + 18 * m).choose i)
+        (fun _ _ => Nat.zero_le _)
+        (Finset.mem_range.mpr (by omega : 18 * m < m + 18 * m + 1)))
+  apply Nat.lt_of_mul_lt_mul_right (a := 18 ^ (18 * m))
+  rw [mul_assoc, mul_comm _ (18 ^ _)]
+  refine (Nat.mul_le_mul_left _ h).trans_lt ?_
+  rw [pow_mul, pow_mul, pow_mul, pow_mul, ← mul_pow, ← mul_pow]
+  exact Nat.pow_lt_pow_left (by decide) (by omega)
+
 end EffectiveEM.Descent

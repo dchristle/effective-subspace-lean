@@ -68,7 +68,7 @@ theorem select_order {p C : ℕ} (hp : 0 < p) (hc : 1 ≤ C) {H : ℝ} (hH : 1 �
     _ = _ := by ring
 
 /-- Uniform multiplier for absorbing the exponential factor at a fixed exponent loss. -/
-@[expose] def cost (D E s : ℕ) := 2 * E ^ (2 * (D * E^s)^2)
+@[expose] def cost (D E s : ℕ) := 2 * Nat.pow E (2 * Nat.pow (D * Nat.pow E s) 2)
 
 /-- A factorial upper bound converts the exponential row cost into an arbitrary height loss. -/
 theorem absorb_order {D E s n : ℕ} (hD : 1 ≤ D) (hE : 1 ≤ E) {H η : ℝ} (hH : 1 ≤ H)
@@ -76,7 +76,7 @@ theorem absorb_order {D E s n : ℕ} (hD : 1 ≤ D) (hE : 1 ≤ E) {H η : ℝ} 
     (hf : (n.factorial : ℝ) ≤ (D : ℝ)^n * H) :
     2 * (E : ℝ)^n ≤ (cost D E s : ℝ) * H ^ η := by
   have hEr : (1 : ℝ) ≤ E := by exact_mod_cast hE
-  unfold cost
+  simp only [cost, Nat.pow_eq]
   rw [Nat.cast_mul, Nat.cast_ofNat, Nat.cast_pow, mul_assoc]
   refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
   rcases le_total n (2 * (D * E^s)^2) with hn | hn

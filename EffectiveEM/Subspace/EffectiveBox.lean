@@ -287,7 +287,7 @@ theorem eq_zero_of_factorial_mul_integral {n : ℕ} {x : ℝ}
 
 /-- An integer threshold using `3 ^ A` as an upper bound for `exp A`. -/
 def endpointThreshold (m N K A L C : ℕ) : ℕ :=
-  max (startingScale m) (N^N * A^K * 3^A * L * (1 + C) + 1)
+  max (startingScale m) (Nat.pow N N * Nat.pow A K * Nat.pow 3 A * L * (1 + C) + 1)
 
 /-- The slope strictly below the box weight leaves a full extra power of the scale after
 clearing denominators and imposing the terminal jet conditions. -/
@@ -300,7 +300,7 @@ theorem endpoint_exponent_budget {m num den B t : ℕ} (h : num < den * B) :
       _ ≤ 4 * m^3 + 12 * m^2 + 12 * m + 4 := by omega
       _ = _ := by ring
   have h₃ : degreeMultiplier m num + endpointMultiplier m + 1 ≤ originMultiplier m den * B := by
-    simp only [degreeMultiplier, endpointMultiplier, originMultiplier]
+    simp only [degreeMultiplier, endpointMultiplier, originMultiplier, Nat.pow_eq]
     have hleft : 4 * num * (m + 1)^3 + 1 + (m + 2 * m^2 + 1) + 1 ≤
         4 * (m + 1)^3 * (num + 1) := by
       rw [mul_add, mul_one]
@@ -458,7 +458,7 @@ theorem annihilates_orbitSpan_of_terminal_jets {ι κ : Type*} [Fintype ι] [Fin
     _ = _ := by ring
   have hs : h + 2 * h^2 < endpointMultiplier m := by
     have hpow := Nat.pow_le_pow_left hm 2
-    unfold endpointMultiplier
+    simp only [endpointMultiplier, Nat.pow_eq]
     omega
   have ht' : 2 * h^2 ≤ (2 * h^2) * t := by
     have ht₁ : 1 ≤ t := ht
@@ -523,7 +523,7 @@ theorem discrete_box_annihilates_of_spanning_auxiliaries {ι κ : Type*} [Fintyp
   have ht₀ : startingScale m ≤ t := (le_max_left _ _).trans ht
   have ht₁ : 0 < t := by
     have hm : 0 < m := Fintype.card_pos
-    exact (show 0 < startingScale m by unfold startingScale; positivity).trans_le ht₀
+    exact (show 0 < startingScale m by simp only [startingScale, Nat.pow_eq]; positivity).trans_le ht₀
   have hfinal : U ≤ LinearMap.ker (Differential.rowForm (fun i => (y i : ℚ))) := by
     refine (haux t ht₀).trans (iSup_le fun p => ?_)
     have ha : ∀ i, |(-(a i : ℤ))| ≤ (G : ℤ) := by
@@ -610,7 +610,7 @@ end Differential
 
 /-- Base of the coefficient height bound for the small integral auxiliary solutions. -/
 def auxiliarySolutionBase (r N R G F E T : ℕ) : ℕ :=
-  smallSolutionBase (2 * (2 * r * (N + 1) + 1) * (F * E * (G + 1)^(R * T))) (r * (N - 1))
+  smallSolutionBase (2 * (2 * r * (N + 1) + 1) * (F * E * Nat.pow (G + 1) (R * T))) (r * (N - 1))
 
 /-- At the minimum slope, the bounded auxiliary polynomials span the fixed minimizer at
 every scale at least `4m²`. -/
@@ -666,7 +666,7 @@ theorem boundedAuxiliaries_span {α κ : Type*} [Fintype α] [Fintype κ]
   dsimp only
   intro t ht
   have ht₀ : 0 < t := (show 0 < startingScale m by
-    unfold startingScale
+    simp only [startingScale, Nat.pow_eq]
     have hm := hr.trans_le hrm
     positivity).trans_le ht
   let d := N * t
@@ -830,7 +830,7 @@ theorem effective_exponential_subspace_box {α κ : Type*} [Fintype α] [Fintype
   have hE : 1 ≤ E := by
     have h : 0 < E := by
       dsimp [E, effectiveBoxBasisHeight, Differential.orbitBasisHeight,
-        Differential.originMatrixHeight]
+        Differential.originMatrixHeight, Nat.pow_eq]
       positivity
     exact h
   have hAux := boundedAuxiliaries_span a f b T G F E num r hF₀ hE hA hF hb hspan

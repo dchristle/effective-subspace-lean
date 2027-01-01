@@ -78,7 +78,7 @@ theorem exp_measure_explicit_all {d s : ℕ}
   let C := rowBase d
   let D := 2 * C
   let E := C * D^d
-  have hc : 1 ≤ C := by unfold C rowBase; exact Nat.pow_pos (by positivity)
+  have hc : 1 ≤ C := by simp only [C, rowBase, Nat.pow_eq]; exact Nat.pow_pos (by positivity)
   have hD : 1 ≤ D := Nat.mul_pos (by positivity) hc
   have hE : 1 ≤ E := Nat.mul_pos hc (Nat.pow_pos hD)
   obtain ⟨n, hn, -, hlow, hhigh⟩ := select_order (p := 1) (by decide) hc hH

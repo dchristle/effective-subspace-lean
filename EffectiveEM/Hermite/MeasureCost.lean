@@ -13,11 +13,11 @@ namespace EffectiveEM.Hermite
 
 /-- The denominator of the constant for a specified order step and exponent resolution. -/
 @[expose] def expCost (d p s : ℕ) : ℕ :=
-  let D := 2^p * rowBase d
-  cost D (rowBase d * D^d) s
+  let D := Nat.pow 2 p * rowBase d
+  cost D (rowBase d * Nat.pow D d) s
 
 theorem expCost_pos (d p s : ℕ) : 0 < expCost d p s := by
-  simp only [expCost, cost, rowBase]
+  simp only [expCost, cost, rowBase, Nat.pow_eq]
   positivity
 
 open Polynomial

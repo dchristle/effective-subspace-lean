@@ -13,24 +13,24 @@ open Module Matrix
 namespace EffectiveEM.Subspace
 
 /-- The scale multiplier for a candidate slope with denominator `b`. -/
-def originMultiplier (m b : ℕ) : ℕ := 4 * b * (m + 1)^3
+def originMultiplier (m b : ℕ) : ℕ := 4 * b * Nat.pow (m + 1) 3
 
 /-- The degree multiplier for a candidate slope with numerator `a`. -/
-def degreeMultiplier (m a : ℕ) : ℕ := 4 * a * (m + 1)^3 + 1
+def degreeMultiplier (m a : ℕ) : ℕ := 4 * a * Nat.pow (m + 1) 3 + 1
 
 /-- The number of endpoint equations per unit of scale. -/
-def endpointMultiplier (m : ℕ) : ℕ := m + 2 * m^2 + 1
+def endpointMultiplier (m : ℕ) : ℕ := m + 2 * Nat.pow m 2 + 1
 
 /-- The starting scale for the kernel construction. -/
-def startingScale (m : ℕ) : ℕ := 4 * m^2
+def startingScale (m : ℕ) : ℕ := 4 * Nat.pow m 2
 
 /-- The coefficient-grid bound used in the fiber argument. -/
-def smallSolutionBase (C₁ u : ℕ) : ℕ := (2 * C₁)^(2 * u + 2)
+def smallSolutionBase (C₁ u : ℕ) : ℕ := Nat.pow (2 * C₁) (2 * u + 2)
 
 theorem degreeMultiplier_identity (m a b : ℕ) (hb : 0 < b) :
     (originMultiplier m b : ℚ) * ((a : ℚ) / b) + 1 = degreeMultiplier m a := by
   have hb' : (b : ℚ) ≠ 0 := by exact_mod_cast hb.ne'
-  push_cast [originMultiplier, degreeMultiplier]
+  push_cast [originMultiplier, degreeMultiplier, Nat.pow_eq]
   field_simp
 
 set_option maxHeartbeats 800000 in
@@ -45,7 +45,7 @@ theorem auxiliary_slope_lt {m a b h c l t : ℕ}
   have hh' : (0 : ℚ) < h := by exact_mod_cast hh
   have ht' : (1 : ℚ) ≤ t := by exact_mod_cast ht
   have hm : (0 : ℚ) < m := by exact_mod_cast hh.trans_le hhm
-  have hR : (0 : ℚ) < R := by dsimp [R, originMultiplier]; positivity
+  have hR : (0 : ℚ) < R := by dsimp [R, originMultiplier, Nat.pow_eq]; positivity
   have hl' : (l : ℚ) ≤ (N : ℚ) * t := by exact_mod_cast hl
   have hc' : (R : ℚ) * t * c ≤ (h : ℚ) * l + (h : ℚ)^2 := by exact_mod_cast hc
   have hRN : (N : ℚ) = (R : ℚ) * ((a : ℚ) / b) + 1 :=
@@ -64,7 +64,7 @@ theorem auxiliary_slope_lt {m a b h c l t : ℕ}
           mul_lt_mul_of_pos_right (show (1 : ℚ) < 4 by norm_num)
             (show 0 < ((m : ℚ) + 1)^3 by positivity)
       _ ≤ R := by
-        dsimp [R, originMultiplier]
+        dsimp [R, originMultiplier, Nat.pow_eq]
         push_cast
         exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left h (by norm_num)) (by positivity)
   have ht₀ : (0 : ℚ) < t := zero_lt_one.trans_le ht'
@@ -193,7 +193,7 @@ theorem proper_subspace_dimension_gap {r m t : ℕ} (hr : 0 < r) (hrm : r ≤ m)
     conv_lhs => rw [show r = (r - 1) + 1 by omega]
     rw [add_mul, one_mul]
   have h₃ : (r - 1) * (t + m + 1) = (r - 1) * (t + 1) + (r - 1) * m := by ring
-  unfold startingScale at ht
+  simp only [startingScale, Nat.pow_eq] at ht
   rw [pow_two] at ht
   omega
 
@@ -206,7 +206,7 @@ theorem small_solution_grid_count {C₁ u n d t Q : ℕ} (hC : 1 ≤ C₁)
   let X := smallSolutionBase C₁ u ^ t
   let B := X + 1
   have hB : 1 < B := by
-    have hX : 0 < X := by dsimp [X, smallSolutionBase]; positivity
+    have hX : 0 < X := by dsimp [X, smallSolutionBase, Nat.pow_eq]; positivity
     exact Nat.succ_lt_succ hX
   have hCpow : (C₁^t)^(u * t * 2) ≤ X^t := by
     change (C₁^t)^(u * t * 2) ≤ (((2 * C₁)^(2 * u + 2))^t)^t
@@ -392,7 +392,7 @@ theorem exists_small_kernel_vector_at_scale (A : Matrix ρ ι ℤ)
   let n := Fintype.card ι
   let Q := n * C₀^t * X
   have ht' : 1 ≤ t := by
-    unfold startingScale at ht
+    simp only [startingScale, Nat.pow_eq] at ht
     have hm := hr.trans_le hrm
     have hm' : 0 < m^2 := by positivity
     omega
@@ -850,7 +850,7 @@ theorem ambient_origin_orbits_span {α κ : Type*} [Fintype α] [Fintype κ] [De
   change r * (t + 1) ≤ finrank ℚ Q at hdim
   change W = U
   have hm : 0 < m := lt_of_lt_of_le hd hdm
-  have ht₀ : 0 < t := (show 0 < startingScale m by unfold startingScale; positivity).trans_le ht
+  have ht₀ : 0 < t := (show 0 < startingScale m by simp only [startingScale, Nat.pow_eq]; positivity).trans_le ht
   have hconditions (p : Q) := (Differential.mem_originSolutionSpace _ _ _ _ _ _).mp p.property
   have hcase (p : Q) (hp : p ≠ 0) :=
     origin_solution_at_minimal_slope a p.val (fun h => hp (Subtype.ext h))
@@ -1344,11 +1344,11 @@ theorem origin_orbits_eq_integerOrbit_span [Fintype α] [DecidableEq α]
     exact Submodule.subset_span ⟨(n, k.val), rfl⟩
 
 /-- The ambient origin system has this uniform integer matrix entry bound. -/
-def originMatrixHeight (S G F B : ℕ) : ℕ := F * (G + 1)^(S * B)
+def originMatrixHeight (S G F B : ℕ) : ℕ := F * Nat.pow (G + 1) (S * B)
 
 /-- The ambient minor bound followed by the bounded diagonal orbit bound. -/
 def orbitBasisHeight (m d S G F B : ℕ) : ℕ :=
-  (G + 1)^m * (m * (d + 1)).factorial * (originMatrixHeight S G F B)^(m * (d + 1))
+  Nat.pow (G + 1) m * (m * (d + 1)).factorial * Nat.pow (originMatrixHeight S G F B) (m * (d + 1))
 
 /-- An integral basis, with explicit height, for the orbits of the ambient origin system. -/
 theorem exists_integral_basis_originOrbit [Fintype α] [DecidableEq α] {κ : Type*} [Fintype κ]
@@ -1367,7 +1367,7 @@ theorem exists_integral_basis_originOrbit [Fintype α] [DecidableEq α] {κ : Ty
   let n := Fintype.card (α × Fin (d + 1))
   let D := n.factorial * H^n
   have hH : 1 ≤ (H : ℤ) := by
-    have h : 0 < H := by dsimp [H, originMatrixHeight]; positivity
+    have h : 0 < H := by dsimp [H, originMatrixHeight, Nat.pow_eq]; positivity
     exact_mod_cast h
   have hEntry (row col) : |A row col| ≤ (H : ℤ) := by
     have hu : ∀ i j : α, |integralCoordinateColumn i j| ≤ (1 : ℤ) := by
@@ -1378,7 +1378,7 @@ theorem exists_integral_basis_originOrbit [Fintype α] [DecidableEq α] {κ : Ty
       (F : ℤ) 1 (G : ℤ) (hF row.1) (hu col.1) zero_le_one hA (Nat.cast_nonneg _)
     have hk : row.2.val ≤ S * B := row.2.isLt.le.trans (Nat.mul_le_mul_left _ (hb row.1))
     have hpow := pow_le_pow_right₀ (show (1 : ℤ) ≤ (G : ℤ) + 1 by omega) hk
-    simpa [H, originMatrixHeight] using he.trans
+    simpa [H, originMatrixHeight, Nat.pow_eq] using he.trans
       (mul_le_mul_of_nonneg_left hpow (show (0 : ℤ) ≤ (F : ℤ) * 1 by positivity))
   let J := {v : α × Fin (d + 1) → ℤ // A.mulVec v = 0 ∧ ∀ i, |v i| ≤ (D : ℤ)}
   let v (j : J) := j.val
@@ -1405,7 +1405,7 @@ theorem exists_integral_basis_originOrbit [Fintype α] [DecidableEq α] {κ : Ty
     (fun l : J × Fin (d + 1) => fun i => v l.1 (i, l.2)) G D hA
     (fun l i => l.1.property.2 (i, l.2))
   refine ⟨basis, u, hu, ?_⟩
-  simpa [orbitBasisHeight, D, n, originConstraint_columns, H, mul_assoc] using hheight
+  simpa [orbitBasisHeight, Nat.pow_eq, D, n, originConstraint_columns, H, mul_assoc] using hheight
 
 end Differential
 

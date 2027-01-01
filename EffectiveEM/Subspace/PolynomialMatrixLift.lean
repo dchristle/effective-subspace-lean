@@ -507,7 +507,7 @@ theorem polynomial_matrix_lift {G δ B : ℕ} [DecidableEq ι]
   have hrm : r ≤ m := by simpa [r, m] using U.finrank_le
   have hm : 0 < m := hr.trans_le hrm
   have hR : 1 ≤ R := by
-    have h : 0 < R := by unfold R originMultiplier; positivity
+    have h : 0 < R := by simp only [R, originMultiplier, Nat.pow_eq]; positivity
     exact h
   let i₀ : Fin r := ⟨0, hr⟩
   let p := u i₀
@@ -527,7 +527,7 @@ theorem polynomial_matrix_lift {G δ B : ℕ} [DecidableEq ι]
   let T := effectiveBoxThreshold m (Fintype.card κ) num r G F B Mstar
   have hT : 4 ≤ T := by
     refine (show 4 ≤ startingScale m by
-      unfold startingScale
+      simp only [startingScale, Nat.pow_eq]
       have h : 0 < m^2 := by positivity
       omega).trans ?_
     exact le_max_left _ _

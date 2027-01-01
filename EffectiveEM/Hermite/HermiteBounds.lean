@@ -20,7 +20,7 @@ namespace EffectiveEM.Hermite
 open Polynomial
 open scoped Nat
 
-@[expose] def rowBase (d : ℕ) : ℕ := (12 * (d+1)^3)^(d+1)
+@[expose] def rowBase (d : ℕ) : ℕ := Nat.pow (12 * Nat.pow (d + 1) 3) (d + 1)
 
 private structure Growth (d k : ℕ) (p : ℝ[X]) : Prop where
   degree : p.natDegree ≤ k
@@ -123,7 +123,7 @@ private theorem scale_bound (d n : ℕ) :
     exact_mod_cast Nat.lt_two_pow_self.le.trans
       (Nat.pow_le_pow_right (by decide : 0 < 2) (Nat.le_mul_of_pos_left n (Nat.succ_pos d)))
   refine (mul_le_mul_of_nonneg_right hn (by positivity)).trans ?_
-  unfold rowBase
+  simp only [rowBase, Nat.pow_eq]
   push_cast
   rw [← mul_pow, ← pow_mul, ← mul_assoc]
   norm_num
