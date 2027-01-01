@@ -1,7 +1,7 @@
 {
   "title": "Effective Algebraic Independence Measures for e and the Thue–Morse Constant (Lean 4 Formalization)",
   "upload_type": "software",
-  "description": "Complete end-to-end formalization in Lean 4.37.1 and Mathlib v4.37.1. For every fixed bidegree, the library proves a polynomial lower bound for the absolute value of a nonzero integer polynomial evaluated at e and the base-B Thue–Morse constant, uniformly in the base and coefficient height. It extends the bound to every fixed nonzero rational power of e. The proofs include the univariate Hermite measure, the effective exponential subspace box, the Mahler measure, the auxiliary construction and the finite-dimensional descent.",
+  "description": "Complete end-to-end formalization in Lean 4.37.1 and Mathlib v4.37.1. For every fixed bidegree, the library proves a polynomial lower bound for the absolute value of a nonzero integer polynomial evaluated at e and the base-B Thue–Morse constant, uniformly in the base and coefficient height, with computable natural-number constants and an explicit O((d_1+1)^2 (d_2+1)^14) degree bound on the exponent. It extends the bound with computable constants to every fixed nonzero rational power of e. The proofs include the univariate Hermite measure, the effective exponential subspace box, the Mahler measure, the auxiliary construction, and the finite-dimensional descent.",
   "creators": [
     {
       "name": "Christle, David J.",
@@ -9,7 +9,7 @@
       "orcid": "0000-0001-9338-3335"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "access_right": "open",
   "keywords": [
