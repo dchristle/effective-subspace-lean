@@ -2,7 +2,7 @@
 
 *Effective Algebraic Independence Measures for e and the Thue–Morse Constant*
 
-The links point to the first line of each Lean declaration. [EffectiveEM.lean](EffectiveEM.lean) imports the entire proof and prints the dependencies of 54 results. The tables also include definitions and intermediate steps that connect the statements to the manuscript.
+The links point to the first line of each Lean declaration. [EffectiveEM.lean](EffectiveEM.lean) imports the entire proof and prints the dependencies of 72 declarations. [Computable constants and uniform measures](THEOREMS.md) gives the formulas and examples. The tables also include definitions and intermediate steps that connect the statements to the manuscript.
 
 ## 1. Introduction and univariate input
 
@@ -14,8 +14,11 @@ The coefficient array has shape `Fin (d₁ + 1) → Fin (d₂ + 1) → ℤ`. Its
 | Generating series for $T_B$ at $1/B$ | `EffectiveEM.Mahler.tmSeries` | [ThueMorse.lean:21](EffectiveEM/Mahler/ThueMorse.lean#L21) |
 | Evaluation of the array | `EffectiveEM.bivariateEval` | [MeasureStatement.lean:12](EffectiveEM/Main/MeasureStatement.lean#L12) |
 | Uniform measure at a real argument | `EffectiveEM.HasPolynomialMeasure` | [MeasureStatement.lean:17](EffectiveEM/Main/MeasureStatement.lean#L17) |
-| Theorem 1 | `EffectiveEM.effective_polynomial_measure_e_thueMorse` | [MainTheorem.lean:194](EffectiveEM/Main/MainTheorem.lean#L194) |
-| Corollary 1 | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse` | [MainTheorem.lean:210](EffectiveEM/Main/MainTheorem.lean#L210) |
+| Theorem 1 with computable constants | `EffectiveEM.effective_polynomial_measure_e_thueMorse_explicit` | [MainTheorem.lean:313](EffectiveEM/Main/MainTheorem.lean#L313) |
+| Theorem 1 in existential form | `EffectiveEM.effective_polynomial_measure_e_thueMorse` | [MainTheorem.lean:351](EffectiveEM/Main/MainTheorem.lean#L351) |
+| Corollary 1 with computable constants | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse_explicit` | [MainTheorem.lean:339](EffectiveEM/Main/MainTheorem.lean#L339) |
+| Corollary 1 in existential form | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse` | [MainTheorem.lean:364](EffectiveEM/Main/MainTheorem.lean#L364) |
+| Remark 5.3, degree dependence | `EffectiveEM.eThueMorseKappa_le_poly` | [DegreeBound.lean:92](EffectiveEM/Main/DegreeBound.lean#L92) |
 
 Theorem A takes $K_d$ to be `expCost d 1 1`. The general bound uses exponent $d+\eta$ for $\eta>0$ and only bounds the positive-degree coefficients. Setting $\eta=1$ gives the stated polynomial inequality, including degree zero.
 
@@ -67,6 +70,7 @@ The starting scale $4m^2$ recovers the minimizing subspace from the origin equat
 | Strict cost bound | `EffectiveEM.Subspace.matrix_lift_cost_lt` | [PolynomialMatrixLift.lean:326](EffectiveEM/Subspace/PolynomialMatrixLift.lean#L326) |
 | Nonzero degree moment | `EffectiveEM.Subspace.exists_nonzero_degree_moment` | [PolynomialMatrixLift.lean:257](EffectiveEM/Subspace/PolynomialMatrixLift.lean#L257) |
 | Proposition 2.3 | `EffectiveEM.Subspace.polynomial_matrix_lift` | [PolynomialMatrixLift.lean:454](EffectiveEM/Subspace/PolynomialMatrixLift.lean#L454) |
+| Lift with integer height and threshold bounds | `EffectiveEM.Subspace.polynomial_matrix_lift_bounded` | [IntegerBounds.lean:125](EffectiveEM/Subspace/IntegerBounds.lean#L125) |
 
 The two-coordinate witness uses eigenvalues $0,-1$, weights $0,1$ and the second coordinate row. The row is nonzero and belongs to the box at every scale.
 
@@ -87,8 +91,10 @@ The signed series $f$ satisfies $f(z)=(1-z)f(z^2)$. At $z=1/B$ its value is $\xi
 | Infinite product | `EffectiveEM.Mahler.mahlerF_eq_tprod` | [MahlerProduct.lean:162](EffectiveEM/Mahler/MahlerProduct.lean#L162) |
 | Value at the reciprocal base | `EffectiveEM.Mahler.xi` | [MahlerProduct.lean:71](EffectiveEM/Mahler/MahlerProduct.lean#L71) |
 | Relation to $T_B$ | `EffectiveEM.Mahler.xi_eq_tmSeries` | [MahlerProduct.lean:280](EffectiveEM/Mahler/MahlerProduct.lean#L280) |
-| High-contact auxiliary polynomial | `EffectiveEM.Mahler.exists_high_contact_polynomial` | [MahlerAuxiliary.lean:62](EffectiveEM/Mahler/MahlerAuxiliary.lean#L62) |
-| Proposition 3.1 | `EffectiveEM.Mahler.mahler_transcendence_measure_uniform` | [MahlerTranscendenceMeasure.lean:536](EffectiveEM/Mahler/MahlerTranscendenceMeasure.lean#L536) |
+| High-contact auxiliary polynomial | `EffectiveEM.Mahler.exists_high_contact_polynomial` | [MahlerAuxiliary.lean:160](EffectiveEM/Mahler/MahlerAuxiliary.lean#L160) |
+| Contact and factor height | `EffectiveEM.Mahler.exists_bounded_mahler_auxiliary` | [BoundedAuxiliary.lean:99](EffectiveEM/Mahler/BoundedAuxiliary.lean#L99) |
+| Proposition 3.1 | `EffectiveEM.Mahler.mahler_transcendence_measure_uniform` | [MahlerTranscendenceMeasure.lean:586](EffectiveEM/Mahler/MahlerTranscendenceMeasure.lean#L586) |
+| Quadratic Mahler exponent | `EffectiveEM.Mahler.mahler_transcendence_measure_explicit` | [MahlerTranscendenceMeasure.lean:567](EffectiveEM/Mahler/MahlerTranscendenceMeasure.lean#L567) |
 
 ## 4. Auxiliary construction
 
@@ -98,12 +104,14 @@ The affine substitution clears denominators before the cascade. For positive sec
 | --- | --- | --- |
 | Affine substitution | `EffectiveEM.Cascade.affineNumerator_eval` | [AffineTransform.lean:66](EffectiveEM/Cascade/AffineTransform.lean#L66) |
 | Common exponent in pseudo-division | `EffectiveEM.Cascade.pseudoDivision_commonExponent` | [CascadePseudoDivision.lean:80](EffectiveEM/Cascade/CascadePseudoDivision.lean#L80) |
-| Truncated inverse series | `EffectiveEM.Cascade.truncatedInvCoeff_uniform` | [CascadeInverseSeries.lean:192](EffectiveEM/Cascade/CascadeInverseSeries.lean#L192) |
+| Truncated inverse series | `EffectiveEM.Cascade.truncatedInvCoeff_uniform` | [CascadeInverseSeries.lean:311](EffectiveEM/Cascade/CascadeInverseSeries.lean#L311) |
 | Cascade tail | `EffectiveEM.Cascade.cascade_row_tail` | [CascadeTail.lean:20](EffectiveEM/Cascade/CascadeTail.lean#L20) |
 | Kernel from minors | `EffectiveEM.Cascade.exists_cramer_kernel` | [CascadeMinors.lean:44](EffectiveEM/Cascade/CascadeMinors.lean#L44) |
-| Polynomial kernel and height | `EffectiveEM.Cascade.cascade_polynomial_kernel` | [MahlerCascadeKernel.lean:30](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L30) |
-| Lemma 4.1, cascade kernel | `EffectiveEM.Cascade.mahler_cascade_kernel` | [MahlerCascadeKernel.lean:167](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L167) |
+| Polynomial kernel and height | `EffectiveEM.Cascade.cascade_polynomial_kernel` | [MahlerCascadeKernel.lean:58](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L58) |
+| Lemma 4.1, cascade kernel | `EffectiveEM.Cascade.mahler_cascade_kernel` | [MahlerCascadeKernel.lean:365](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L365) |
+| Cascade with explicit constants | `EffectiveEM.Cascade.mahler_cascade_kernel_explicit` | [MahlerCascadeKernel.lean:195](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L195) |
 | Lemma 4.2, uniform kernel exclusion | `EffectiveEM.Cascade.uniform_kernel_exclusion` | [KernelExclusion.lean:237](EffectiveEM/Cascade/KernelExclusion.lean#L237) |
+| Exclusion with separate coefficient | `EffectiveEM.Cascade.kernel_exclusion_explicit` | [KernelExclusion.lean:248](EffectiveEM/Cascade/KernelExclusion.lean#L248) |
 
 ## 5. Fixed matrices and finite-dimensional descent
 
@@ -112,30 +120,36 @@ Lemma 5.1 is split into determinant, weight, normal and dimension arguments. Lem
 | Result | Lean declaration | Source |
 | --- | --- | --- |
 | Nested monomial bases | `EffectiveEM.Descent.exists_descent_monomial_bases` | [FixedMatrixGrading.lean:177](EffectiveEM/Descent/FixedMatrixGrading.lean#L177) |
+| Explicit grading cutoff | `EffectiveEM.Descent.descent_cutoff` | [FixedMatrixGrading.lean:212](EffectiveEM/Descent/FixedMatrixGrading.lean#L212) |
 | Universal matrix specialization | `EffectiveEM.Descent.fixed_template_specialize` | [FixedMatrixTemplate.lean:51](EffectiveEM/Descent/FixedMatrixTemplate.lean#L51) |
 | Integral quotient reduction | `EffectiveEM.Descent.fixed_integral_reduction` | [FixedMatrixReduction.lean:31](EffectiveEM/Descent/FixedMatrixReduction.lean#L31) |
-| Lemma 5.1, determinant | `EffectiveEM.Descent.fixed_descent_det_ne_zero` | [FixedMatrixDescent.lean:113](EffectiveEM/Descent/FixedMatrixDescent.lean#L113) |
-| Nonvanishing at $e$ | `EffectiveEM.Descent.evalAtE_ne_zero` | [FixedMatrixDescent.lean:17](EffectiveEM/Descent/FixedMatrixDescent.lean#L17) |
-| Lemma 5.1, weights | `EffectiveEM.Descent.fixed_descent_weight_bounds` | [FixedMatrixDescent.lean:82](EffectiveEM/Descent/FixedMatrixDescent.lean#L82) |
-| Lemma 5.1, fixed normal | `EffectiveEM.Descent.fixed_normal_for_rows` | [FixedMatrixDescent.lean:134](EffectiveEM/Descent/FixedMatrixDescent.lean#L134) |
-| Lemma 5.1, strict enlargement | `EffectiveEM.Descent.add_normal_relations_strict` | [FixedMatrixDescent.lean:365](EffectiveEM/Descent/FixedMatrixDescent.lean#L365) |
-| Lemma 5.1, fixed-matrix step | `EffectiveEM.Descent.fixed_descent_step_of_rows` | [FixedMatrixDescent.lean:387](EffectiveEM/Descent/FixedMatrixDescent.lean#L387) |
-| Data for a fixed pattern | `EffectiveEM.Descent.FixedPatternInput` | [FixedMatrixDescent.lean:443](EffectiveEM/Descent/FixedMatrixDescent.lean#L443) |
+| Cramer bound on reduction | `EffectiveEM.Descent.bounded_integral_reduction` | [BoundedReduction.lean:97](EffectiveEM/Descent/BoundedReduction.lean#L97) |
+| Lemma 5.1, determinant | `EffectiveEM.Descent.fixed_descent_det_ne_zero` | [BoundedRows.lean:176](EffectiveEM/Descent/BoundedRows.lean#L176) |
+| Nonvanishing at $e$ | `EffectiveEM.Descent.evalAtE_ne_zero` | [BoundedRows.lean:15](EffectiveEM/Descent/BoundedRows.lean#L15) |
+| Lemma 5.1, weights | `EffectiveEM.Descent.fixed_descent_weight_bounds` | [BoundedRows.lean:145](EffectiveEM/Descent/BoundedRows.lean#L145) |
+| Lemma 5.1, fixed normal | `EffectiveEM.Descent.fixed_normal_for_rows` | [BoundedRows.lean:290](EffectiveEM/Descent/BoundedRows.lean#L290) |
+| Bounded row normal | `EffectiveEM.Descent.fixed_normal_for_rows_bounded` | [BoundedRows.lean:201](EffectiveEM/Descent/BoundedRows.lean#L201) |
+| Lemma 5.1, strict enlargement | `EffectiveEM.Descent.add_normal_relations_strict` | [FixedMatrixDescent.lean:176](EffectiveEM/Descent/FixedMatrixDescent.lean#L176) |
+| Lemma 5.1, fixed-matrix step | `EffectiveEM.Descent.fixed_descent_step_of_rows` | [FixedMatrixDescent.lean:198](EffectiveEM/Descent/FixedMatrixDescent.lean#L198) |
+| Data for a fixed pattern | `EffectiveEM.Descent.FixedPatternInput` | [FixedMatrixDescent.lean:254](EffectiveEM/Descent/FixedMatrixDescent.lean#L254) |
 | Reduced rows at a specialization | `EffectiveEM.Descent.specialize_reduced_rows` | [FixedMatrixReduction.lean:160](EffectiveEM/Descent/FixedMatrixReduction.lean#L160) |
-| Contraction of the normal | `EffectiveEM.Descent.contract_fixed_normal` | [FixedMatrixDescent.lean:330](EffectiveEM/Descent/FixedMatrixDescent.lean#L330) |
-| Lemma 5.2, specialization invariant | `EffectiveEM.Descent.fixed_pattern_step` | [FixedMatrixDescent.lean:465](EffectiveEM/Descent/FixedMatrixDescent.lean#L465) |
-| Finite descent chain | `EffectiveEM.Descent.fixed_descent_chain` | [FixedMatrixDescent.lean:236](EffectiveEM/Descent/FixedMatrixDescent.lean#L236) |
-| Contradiction uniform over patterns | `EffectiveEM.Descent.fixed_matrix_descent_contradiction` | [FixedMatrixDescent.lean:631](EffectiveEM/Descent/FixedMatrixDescent.lean#L631) |
+| Contraction of the normal | `EffectiveEM.Descent.contract_fixed_normal` | [FixedMatrixDescent.lean:141](EffectiveEM/Descent/FixedMatrixDescent.lean#L141) |
+| Lemma 5.2, specialization invariant | `EffectiveEM.Descent.fixed_pattern_step` | [FixedMatrixDescent.lean:276](EffectiveEM/Descent/FixedMatrixDescent.lean#L276) |
+| Finite descent chain | `EffectiveEM.Descent.fixed_descent_chain` | [FixedMatrixDescent.lean:47](EffectiveEM/Descent/FixedMatrixDescent.lean#L47) |
+| Contradiction uniform over patterns | `EffectiveEM.Descent.fixed_matrix_descent_contradiction` | [FixedMatrixDescent.lean:442](EffectiveEM/Descent/FixedMatrixDescent.lean#L442) |
+| Uniform bound for the descent | `EffectiveEM.Descent.bounded_matrix_descent_contradiction` | [BoundedDescent.lean:376](EffectiveEM/Descent/BoundedDescent.lean#L376) |
 
 The cascade handles positive $Y$-degree. The Hermite measure handles degree zero. Taking common bounds over the finitely many exact degrees proves Theorem 1.
 
 | Result | Lean declaration | Source |
 | --- | --- | --- |
-| Positive-degree threshold | `EffectiveEM.dyadic_value_threshold` | [MainTheorem.lean:26](EffectiveEM/Main/MainTheorem.lean#L26) |
-| Degree zero | `EffectiveEM.hasExactPolynomialMeasure_exp_one_zero` | [MeasureByDegree.lean:92](EffectiveEM/Main/MeasureByDegree.lean#L92) |
-| Passage to bounded degree | `EffectiveEM.hasPolynomialMeasure_of_exact` | [MeasureByDegree.lean:43](EffectiveEM/Main/MeasureByDegree.lean#L43) |
-| Assembly of the measure | `EffectiveEM.hasPolynomialMeasure_of_dyadic_thresholds` | [MainTheorem.lean:164](EffectiveEM/Main/MainTheorem.lean#L164) |
-| Theorem 1 | `EffectiveEM.effective_polynomial_measure_e_thueMorse` | [MainTheorem.lean:194](EffectiveEM/Main/MainTheorem.lean#L194) |
+| Positive-degree threshold | `EffectiveEM.dyadic_value_threshold` | [MainTheorem.lean:150](EffectiveEM/Main/MainTheorem.lean#L150) |
+| Scale with explicit coefficient and exponent | `EffectiveEM.dyadic_value_threshold_explicit` | [MainTheorem.lean:111](EffectiveEM/Main/MainTheorem.lean#L111) |
+| Degree zero | `EffectiveEM.hasExactPolynomialMeasure_exp_one_zero` | [MeasureByDegree.lean:146](EffectiveEM/Main/MeasureByDegree.lean#L146) |
+| Passage to bounded degree | `EffectiveEM.hasPolynomialMeasure_of_exact` | [MeasureByDegree.lean:92](EffectiveEM/Main/MeasureByDegree.lean#L92) |
+| Assembly of the measure | `EffectiveEM.hasPolynomialMeasure_of_dyadic_thresholds` | [MainTheorem.lean:252](EffectiveEM/Main/MainTheorem.lean#L252) |
+| Theorem 1 with computable constants | `EffectiveEM.effective_polynomial_measure_e_thueMorse_explicit` | [MainTheorem.lean:313](EffectiveEM/Main/MainTheorem.lean#L313) |
+| Theorem 1 in existential form | `EffectiveEM.effective_polynomial_measure_e_thueMorse` | [MainTheorem.lean:351](EffectiveEM/Main/MainTheorem.lean#L351) |
 
 ## 6. Rational powers and formalization
 
@@ -143,11 +157,14 @@ The resultant argument first treats a positive rational power. Reversing the coe
 
 | Result | Lean declaration | Source |
 | --- | --- | --- |
-| Rational-exponent reduction | `EffectiveEM.hasPolynomialMeasure_exp_rat` | [RationalExponent.lean:473](EffectiveEM/Main/RationalExponent.lean#L473) |
-| Corollary 1 | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse` | [MainTheorem.lean:210](EffectiveEM/Main/MainTheorem.lean#L210) |
-| Non-vacuity witness for $X^2-Y$ | `EffectiveEM.effective_polynomial_measure_x_squared_sub_y` | [MainTheorem.lean:222](EffectiveEM/Main/MainTheorem.lean#L222) |
+| Rational-exponent reduction | `EffectiveEM.hasPolynomialMeasure_exp_rat` | [RationalExponent.lean:645](EffectiveEM/Main/RationalExponent.lean#L645) |
+| Rational transfer with prescribed constants | `EffectiveEM.rationalMeasure_explicit` | [RationalExponent.lean:654](EffectiveEM/Main/RationalExponent.lean#L654) |
+| Corollary 1 with computable constants | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse_explicit` | [MainTheorem.lean:339](EffectiveEM/Main/MainTheorem.lean#L339) |
+| Corollary 1 in existential form | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse` | [MainTheorem.lean:364](EffectiveEM/Main/MainTheorem.lean#L364) |
+| Remark 5.3, degree dependence | `EffectiveEM.eThueMorseKappa_le_poly` | [DegreeBound.lean:92](EffectiveEM/Main/DegreeBound.lean#L92) |
+| Non-vacuity witness for $X^2-Y$ | `EffectiveEM.effective_polynomial_measure_x_squared_sub_y` | [MainTheorem.lean:377](EffectiveEM/Main/MainTheorem.lean#L377) |
 
-The final theorems quantify over a real $C\ge 1$ and a natural $\kappa\ge 1$. They provide uniform existence proofs. Numerical extraction and the open problems of Section 6 lie outside these statements.
+The explicit theorems evaluate the bound with natural-number functions of the degrees and, for Corollary 1, the exponent. The existential forms use these same constants.
 
 ## Attribution
 

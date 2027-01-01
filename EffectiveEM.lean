@@ -43,11 +43,15 @@ set_option warningAsError true
 #print axioms EffectiveEM.Mahler.mahlerF_eq_tprod
 #print axioms EffectiveEM.Mahler.xi_eq_tmSeries
 #print axioms EffectiveEM.Mahler.mahler_transcendence_measure_uniform
+#print axioms EffectiveEM.Mahler.exists_bounded_mahler_auxiliary
+#print axioms EffectiveEM.Mahler.mahler_transcendence_measure_explicit
 
 -- Section 4 · Auxiliary construction
 #print axioms EffectiveEM.Cascade.cascade_polynomial_kernel
 #print axioms EffectiveEM.Cascade.mahler_cascade_kernel
 #print axioms EffectiveEM.Cascade.uniform_kernel_exclusion
+#print axioms EffectiveEM.Cascade.mahler_cascade_kernel_explicit
+#print axioms EffectiveEM.Cascade.kernel_exclusion_explicit
 
 -- Section 5 · Fixed matrices and descent
 #print axioms EffectiveEM.Descent.evalAtE_ne_zero
@@ -61,6 +65,8 @@ set_option warningAsError true
 #print axioms EffectiveEM.Descent.fixed_pattern_step
 #print axioms EffectiveEM.Descent.fixed_descent_chain
 #print axioms EffectiveEM.Descent.fixed_matrix_descent_contradiction
+#print axioms EffectiveEM.Descent.descent_cutoff
+#print axioms EffectiveEM.Descent.bounded_matrix_descent_contradiction
 
 -- Sections 5 and 6 · Theorem 1, Corollary 1 and the quadratic example
 #print axioms EffectiveEM.dyadic_value_threshold
@@ -70,3 +76,15 @@ set_option warningAsError true
 #print axioms EffectiveEM.effective_polynomial_measure_e_thueMorse
 #print axioms EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse
 #print axioms EffectiveEM.effective_polynomial_measure_x_squared_sub_y
+#print axioms EffectiveEM.eThueMorseC
+#print axioms EffectiveEM.eThueMorseKappa
+#print axioms EffectiveEM.expRatThueMorseC
+#print axioms EffectiveEM.expRatThueMorseKappa
+#print axioms EffectiveEM.one_le_eThueMorseC
+#print axioms EffectiveEM.one_le_eThueMorseKappa
+#print axioms EffectiveEM.one_le_expRatThueMorseC
+#print axioms EffectiveEM.one_le_expRatThueMorseKappa
+#print axioms EffectiveEM.dyadic_value_threshold_explicit
+#print axioms EffectiveEM.effective_polynomial_measure_e_thueMorse_explicit
+#print axioms EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse_explicit
+#print axioms EffectiveEM.eThueMorseKappa_le_poly

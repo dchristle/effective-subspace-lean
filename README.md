@@ -10,7 +10,22 @@ $$
 |P(e,T_B)| \ge (CBH)^{-\kappa}.
 $$
 
-The constants $C,\kappa \ge 1$ depend only on the degree bounds. Corollary 1 gives the same inequality with $e^r$ in place of $e$ for each fixed nonzero rational $r$, allowing the constants to depend on $r$ as well. Lean proves existence of these uniform bounds. The library does not extract numerical values for the final constants.
+The constants $C,\kappa \ge 1$ depend only on the degree bounds. Corollary 1 gives the same inequality with $e^r$ in place of $e$ for each fixed nonzero rational $r$, allowing the constants to depend on $r$ as well. Both constants are computable natural numbers.
+
+## Explicit constants
+
+Theorem 1 uses `eThueMorseC` and `eThueMorseKappa`. Corollary 1 uses `expRatThueMorseC` and `expRatThueMorseKappa`. The coefficient can be too large to evaluate in practice. The exponent is a short arithmetic expression.
+
+```lean
+import EffectiveEM
+open EffectiveEM
+
+#eval eThueMorseKappa 2 1  -- 8128537106671469572
+#check effective_polynomial_measure_e_thueMorse_explicit
+#check effective_polynomial_measure_exp_rat_thueMorse_explicit
+```
+
+For **Remark 5.3**, `eThueMorseKappa_le_poly` proves $\kappa\le 2959992348186919682\,(d_1+1)^2(d_2+1)^{14}$. See [Computable constants and uniform measures](THEOREMS.md) for the formula and the hypotheses of both results.
 
 ## Build and verify
 
@@ -22,7 +37,7 @@ lake --wfail build EffectiveEM
 lake env leanchecker -v --fresh EffectiveEM
 ```
 
-Use `import EffectiveEM` to access the library. The [umbrella module](EffectiveEM.lean) checks 54 declarations with `#print axioms`. Each reports exactly `[propext, Classical.choice, Quot.sound]`. The last command replays the umbrella and its dependencies in a fresh environment.
+Use `import EffectiveEM` to access the library. The [umbrella module](EffectiveEM.lean) checks 72 declarations with `#print axioms`. The four constant functions depend on no axioms. The theorem dependencies lie in `{propext, Classical.choice, Quot.sound}`. The last command replays the umbrella and its dependencies in a fresh environment.
 
 ## Results by section
 
@@ -35,14 +50,17 @@ Use `import EffectiveEM` to access the library. The [umbrella module](EffectiveE
 | §2 · Theorem 2 | `EffectiveEM.Subspace.effective_exponential_subspace_box` | [EffectiveBox.lean:756](EffectiveEM/Subspace/EffectiveBox.lean#L756) |
 | §2 · Proposition 2.3 | `EffectiveEM.Subspace.polynomial_matrix_lift` | [PolynomialMatrixLift.lean:454](EffectiveEM/Subspace/PolynomialMatrixLift.lean#L454) |
 | §2 · Two-coordinate witness | `EffectiveEM.Subspace.TwoCoordinateWitness.effective_box_nonvacuous` | [Verification.lean:146](EffectiveEM/Subspace/Verification.lean#L146) |
-| §3 · Proposition 3.1 | `EffectiveEM.Mahler.mahler_transcendence_measure_uniform` | [MahlerTranscendenceMeasure.lean:536](EffectiveEM/Mahler/MahlerTranscendenceMeasure.lean#L536) |
-| §4 · Lemma 4.1 | `EffectiveEM.Cascade.mahler_cascade_kernel` | [MahlerCascadeKernel.lean:167](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L167) |
+| §3 · Proposition 3.1 | `EffectiveEM.Mahler.mahler_transcendence_measure_uniform` | [MahlerTranscendenceMeasure.lean:586](EffectiveEM/Mahler/MahlerTranscendenceMeasure.lean#L586) |
+| §4 · Lemma 4.1 | `EffectiveEM.Cascade.mahler_cascade_kernel` | [MahlerCascadeKernel.lean:365](EffectiveEM/Cascade/MahlerCascadeKernel.lean#L365) |
 | §4 · Lemma 4.2 | `EffectiveEM.Cascade.uniform_kernel_exclusion` | [KernelExclusion.lean:237](EffectiveEM/Cascade/KernelExclusion.lean#L237) |
-| §5 · Lemma 5.1 | `EffectiveEM.Descent.fixed_descent_step_of_rows` | [FixedMatrixDescent.lean:387](EffectiveEM/Descent/FixedMatrixDescent.lean#L387) |
-| §5 · Lemma 5.2 | `EffectiveEM.Descent.fixed_pattern_step` | [FixedMatrixDescent.lean:465](EffectiveEM/Descent/FixedMatrixDescent.lean#L465) |
-| §§1, 5 · Theorem 1 | `EffectiveEM.effective_polynomial_measure_e_thueMorse` | [MainTheorem.lean:194](EffectiveEM/Main/MainTheorem.lean#L194) |
-| §§1, 6 · Corollary 1 | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse` | [MainTheorem.lean:210](EffectiveEM/Main/MainTheorem.lean#L210) |
-| §6 · $X^2-Y$ witness | `EffectiveEM.effective_polynomial_measure_x_squared_sub_y` | [MainTheorem.lean:222](EffectiveEM/Main/MainTheorem.lean#L222) |
+| §5 · Lemma 5.1 | `EffectiveEM.Descent.fixed_descent_step_of_rows` | [FixedMatrixDescent.lean:198](EffectiveEM/Descent/FixedMatrixDescent.lean#L198) |
+| §5 · Lemma 5.2 | `EffectiveEM.Descent.fixed_pattern_step` | [FixedMatrixDescent.lean:276](EffectiveEM/Descent/FixedMatrixDescent.lean#L276) |
+| §§1, 5 · Theorem 1 with computable constants | `EffectiveEM.effective_polynomial_measure_e_thueMorse_explicit` | [MainTheorem.lean:313](EffectiveEM/Main/MainTheorem.lean#L313) |
+| §§1, 5 · Theorem 1 in existential form | `EffectiveEM.effective_polynomial_measure_e_thueMorse` | [MainTheorem.lean:351](EffectiveEM/Main/MainTheorem.lean#L351) |
+| §§1, 6 · Corollary 1 with computable constants | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse_explicit` | [MainTheorem.lean:339](EffectiveEM/Main/MainTheorem.lean#L339) |
+| §§1, 6 · Corollary 1 in existential form | `EffectiveEM.effective_polynomial_measure_exp_rat_thueMorse` | [MainTheorem.lean:364](EffectiveEM/Main/MainTheorem.lean#L364) |
+| Remark 5.3, degree dependence | `EffectiveEM.eThueMorseKappa_le_poly` | [DegreeBound.lean:92](EffectiveEM/Main/DegreeBound.lean#L92) |
+| §6 · $X^2-Y$ witness | `EffectiveEM.effective_polynomial_measure_x_squared_sub_y` | [MainTheorem.lean:377](EffectiveEM/Main/MainTheorem.lean#L377) |
 
 The [theorem map](THEOREM-MAP.md) follows the proof from the coefficient arrays and the Hermite bound to the descent and resultant arguments. It includes the supporting results for both witnesses.
 

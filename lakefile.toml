@@ -1,5 +1,5 @@
 name = "EffectiveEM"
-version = "1.0.0"
+version = "1.1.0"
 keywords = ["math", "lean4", "number-theory", "effective-subspace", "diophantine-approximation"]
 defaultTargets = ["EffectiveEM"]
 
